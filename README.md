@@ -16,7 +16,7 @@ An offline table tennis game with first-person and fixed 2D court views built wi
 | --- | --- |
 | Space between points | One-press serve |
 | Space during a rally | Topspin |
-| E / Q / C / B / X | Smash / chop / drop / block / lob |
+| I / J / K / L / M | Smash / chop / drop / block / lob |
 | Hold any shot key, release | Prepare, charge, then strike |
 | LMB | Quick return; hold/release for charged selected stroke |
 | RMB | Defensive chop |
@@ -26,7 +26,7 @@ An offline table tennis game with first-person and fixed 2D court views built wi
 | W / A / S / D | Forward / left / back / right in Manual or Assisted, with the same directions adding spin |
 | P / N / R | Practice switch / new match or practice reset / reset view |
 | Esc / H / F3 | Pause / settings and help / diagnostics |
-| M / F | Sound / actual FPS |
+| U / F | Sound / actual FPS |
 
 Settings has Match, Keybinds and Target tabs. Camera, control bindings and display preferences save on this device. The target shows the held spin keys and intended direction. Opposing inputs cancel per axis, and releasing all spin keys restores the selected stroke’s normal spin.
 

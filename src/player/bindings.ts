@@ -30,7 +30,7 @@ export const bindingGroups = {
     ["newMatch", "New match", "KeyN"],
     ["reset", "Reset view", "KeyR"],
     ["settings", "Settings", "KeyH"],
-    ["mute", "Toggle sound", "KeyM"],
+    ["mute", "Toggle sound", "KeyU"],
     ["fps", "Show FPS", "KeyF"],
     ["debug", "Diagnostics", "F3"],
   ],

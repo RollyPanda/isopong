@@ -69,7 +69,7 @@ export class HUD {
         <label for="sensitivity">Mouse sensitivity <output id="sensitivity-value">1.0</output></label><input id="sensitivity" type="range" min="0.3" max="2.2" step="0.1" value="1"/>
         <label for="quality">Rendering quality</label><select id="quality"><option value="high">High</option><option value="balanced">Balanced</option></select>
         <label for="difficulty">Opponent difficulty</label><select id="difficulty"><option value="beginner" selected>Beginner</option><option value="club">Club</option><option value="expert">Expert</option></select>
-        <label class="check"><input type="checkbox" id="sound-toggle" checked/> Sound <kbd>M</kbd></label>
+        <label class="check"><input type="checkbox" id="sound-toggle" checked/> Sound <kbd>U</kbd></label>
         <label class="check"><input type="checkbox" id="fps-toggle"/> Show FPS <kbd>F</kbd></label>
         <label class="check"><input type="checkbox" id="motion-toggle" ${state.reducedMotion ? "checked" : ""}/> Reduce idle motion</label>
         <button class="reset-button" id="reset-view">Reset position & view</button>

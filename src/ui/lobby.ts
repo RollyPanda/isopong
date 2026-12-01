@@ -267,7 +267,7 @@ function shell(p: Page) {
       ["W / A / S / D", "Move and add top / left / back / right spin"],
       ["Mouse / arrow keys", "Aim your landing point"],
       ["Space", "Serve / prepare topspin"],
-      ["E / Q / C / B / X", "Smash / chop / drop / block / lob"],
+      ["I / J / K / L / M", "Smash / chop / drop / block / lob"],
       ["Z", "Arm Focus"],
       ["Esc", "Pause"],
       ["H", "Settings and keybinds"],
