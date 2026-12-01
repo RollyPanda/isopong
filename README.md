@@ -1,2 +1,101 @@
 # isopong
+
 2D and 3D browser ping pong game
+
+# RALLY 1.5.0
+
+An offline table tennis game with first-person and fixed 2D court views built with Three.js, TypeScript and Vite. The blue arena, ghost athletes and red paddle are procedural. Play against the CPU or use reproducible practice feeds.
+
+## Run
+
+`npm install`, then `npm run dev`. `npm test` runs the physics/gameplay suite; `npm run build` checks TypeScript and builds `dist`.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Space between points | One-press serve |
+| Space during a rally | Topspin |
+| E / Q / C / B / X | Smash / chop / drop / block / lob |
+| Hold any shot key, release | Prepare, charge, then strike |
+| LMB | Quick return; hold/release for charged selected stroke |
+| RMB | Defensive chop |
+| Mouse / arrow keys | Independent shot placement |
+| Z after opponent contact | Arm Focus; then time a stroke normally |
+| W / S / A / D | Topspin / backspin / leftspin / rightspin at release or serve. Combine vertical and horizontal inputs. |
+| W / A / S / D | Forward / left / back / right in Manual or Assisted, with the same directions adding spin |
+| P / N / R | Practice switch / new match or practice reset / reset view |
+| Esc / H / F3 | Pause / settings and help / diagnostics |
+| M / F | Sound / actual FPS |
+
+Settings has Match, Keybinds and Target tabs. Camera, control bindings and display preferences save on this device. The target shows the held spin keys and intended direction. Opposing inputs cancel per axis, and releasing all spin keys restores the selected stroke’s normal spin.
+
+The six on-screen shot buttons also support hold/release. Automatic forehand/backhand selection remains active. Snake is removed. Short-ball topspin becomes a flick; topspin against incoming topspin becomes a counterloop. Short chop becomes a push, and a well-prepared balanced block can become a punch block. These are contextual variations, not additional keys.
+
+## Timing and physical shot quality
+
+The default is a target-rooted curved release meter based on the supplied sports-meter reference. Idle aiming shows only a small crosshair (or optional dot) on the opponent's table. Hold a shot key to expand a tapered curve upward; its white fill tracks the real optimal-release countdown. Release with the fill edge in the green section near the cap for PERFECT timing. Slightly outside green can still be GOOD; early/late/miss feedback follows the existing evaluator. No green window is offered for an unreachable contact.
+
+Green now visualizes the actual contextual PERFECT tolerance, not the broader GOOD tolerance used by Option A. The monotonic presentation mapping makes that real window legible near the cap without changing its duration. Block usually has a larger zone than smash; pressure, balance, recovery and shot compatibility retain their existing effect. The marker can pass above the cap and turn warm when late, so a saturated fill cannot falsely look like a valid green release.
+
+The exact release position freezes briefly (0.26 real seconds), with restrained target/meter feedback labeled TIMING, then the curve collapses back to the precise target. Cancel also collapses it. Charge is a separate compact gold gauge below the target; the main white fill is never charge. Perfect timing does not guarantee placement or a point. The gold modeled-landing estimate remains a well-timed-current-contact estimate refreshed every80ms, not certainty.
+
+Both direct-above and side-attached placements were exercised in CPU rallies. The default side variant uses a thin root connection and a64px reference offset to the right (-6px vertically) to reduce central opponent obstruction. The curve is200px high at1080p and scales in screen space, independent of target distance. Settings offers Curved (default), the previous Option A ring, Adjacent meter, and Previous approach circles; size50–200%, opacity35–100%, fine horizontal/vertical offsets, direct/side placement and idle crosshair/dot. Comparison circles retain their three position modes and90/270px hit/initialapproach diameters at1080p.
+
+During Focus the same target and curve remain in place. Mint fill shows remaining real-time aiming duration with a click/countdown label; timing has already been evaluated, so Focus does not introduce a second release requirement. Reduced motion makes expansion/collapse immediate. All physics, contact tolerances, six-shot balance, footwork and Focus availability remain unchanged.
+
+A ball-defined contact deadline is latched for each incoming flight, independent of footwork. HUD and input grading share this forecast, recipe startup, high-resolution input timestamp and contextual tolerance. Moving the player cannot move that deadline. Incoming pace, spin and bounce determine arrival time. Very early releases outside the recipe window miss rather than waiting half a second for automatic contact.
+
+Timing and physical quality are separate. A perfect release can still be a weak or compromised return when stretched, recovering, moving away, facing heavy spin or selecting an unsuitable stroke. No random shot-quality penalty is added. A shared evaluator considers incoming velocity/spin/bounce, contact height, preparation, displacement, body momentum, balance, recovery and recipe compatibility. It limits power and spin transfer and introduces deterministic directional/depth effects. It serves both player and CPU.
+
+Base good windows are topspin 55ms, smash 35ms, chop 75ms, drop 45ms, block 95ms and lob 80ms, adjusted by physical context. Smash needs preparation and a high attacking ball; a rushed low smash loses force. Drop loses control against pace or from deep contact. A proper short drop can beat a deep opponent while a ready opponent can return it. Block redirects pace with minimal startup; chop/push control short backspin; lob buys recovery time.
+
+## Footwork and animation
+
+Assisted is the default. Settings also offers Assisted and Manual. Player and CPU use bounded reaction, acceleration, deceleration, directional speeds, direction changes, arm reach and stroke recovery. Forecasts integrate observable trajectory, Magnus spin and table bounces, never hidden opponent inputs. Bodies approach feasible contact positions and recover toward a tactical ready position; momentum persists across strokes. Fast angles and abrupt short/deep changes can still win.
+
+Procedural shuffles, lunges, backward steps, torso rotation and weight transfer follow simulation movement. Each stroke and contextual variation has a distinct preparation, accelerating contact and follow-through. Arms retain fixed IK bone lengths. Paddle arrival and visible ball reversal share the contact frame. The resting paddle sits lower; camera tracking is bounded without head bob.
+
+## Focus Shot
+
+Z arms Focus shortly after the opponent hits. Arming does not slow the rally or spend a use. Prepare and release a charged stroke within its contact window while physically able to reach the ball. Ordinary uncharged returns never activate Focus. Bad timing stays an ordinary attempt and does not spend the ability.
+
+A valid activation reserves one contact, smoothly slows the whole simulation toward 15%, and opens up to 1.2 real seconds of responsive mouse/arrow aiming. Click to confirm early or wait for timeout. The restrained vignette, brighter ball, landing/countdown ring, projected flight, small indicator and filtered audio identify Focus. Confirmation preserves the actual stroke's timing, spin, power and balance; it does not manufacture a perfect return or guaranteed winner. The CPU can return it.
+
+`src/game/focus.ts` owns READY, CHARGING, ACTIVATING, AIMING, EXECUTING, RECOVERY and UNAVAILABLE. Physics remains at 240Hz with unchanged constants; scaled simulation accumulation slows ball, bodies and animations together. Input, UI, aim and countdown run on real time. A global precontact barrier can hold the whole simulation at reserved contact until confirmation. Rally/activation IDs prevent repeated contacts or stale commands. Availability is an injected policy with one use per player per rally initially. The offline CPU does not currently trigger its own Focus. The authority boundary supports later server control; networking is not implemented.
+
+## Physics, CPU and feedback
+
+Flight integrates gravity, aerodynamic drag, top/back/side Magnus spin and spin decay. Swept table/edge/paddle/net collision checks handle fast travel. Bounces transfer spin and lose energy; net/tape deflections and serve lets remain physical. Launch solving uses the live integration to find a plausible route toward placement; contact conditions modify it deterministically. The physical ball radius is unchanged.
+
+The CPU chooses strokes from observable ball/body conditions and uses the same contact evaluator, reach and movement constraints. Difficulty affects bounded speed, reaction, decision quality and seeded timing. Rally state retains recovery and momentum, with no after-hit reset to an ideal position.
+
+Short velocity trails, contrast and soft shadows help track the ball. Stroke-specific synthesized impact/friction sounds and a Focus transition/contact cue follow actual events. Contact motion feedback is bounded and respects reduced motion.
+
+## Practice and balancing
+
+The Training disclosure is closed by default. It exposes CPU rally, slow neutral, fast topspin, heavy backspin, short, high weak, wide-angle, deep and alternating short/deep feeds, plus spin intensity, pace, 50% slow motion, bounce/path guides and contact/timing statistics. Reset restores the seed. F3 shows the exact predicted contact deadline and optimal release countdown, the last actual input error, contextual green-window width/reasons (PERFECT milliseconds and curve percentage in Curved mode), current aim target and modeled landing, plus actual velocity/spin, forecast and actual landing, timing error/tolerances, contact preparation/compatibility, movement/balance/recovery, effective power, miss reason, measured paddle distance, animation phase, Focus state, FPS and fixed simulation rate.
+
+`src/game/balance.ts` centralizes shot startup/tolerance/recovery/power/spin, incoming-pressure and momentum effects, Focus uses/minimum charge/timing/slow speed/aim duration/multipliers/transitions, movement constraints, CPU profiles and feed recipes. Initial values include ready depth 2.6m, arm contact allowance 0.735m, movement acceleration 13m/s², lateral 3.1m/s, forward 2.65m/s and backward 2.35m/s; Focus power/spin multipliers 1.06/1.08 and recovery 0.45s. These are prototype balance values, not validated competitive tuning.
+
+## Validation and limits
+
+113 automated tests cover force integration, collisions, launch solving, scoring/deuce/serve/matches, input ownership/repeats and six-key charging, contextual shot selection and limits, persistent movement/recovery, fixed IK, high-resolution timing across 30/60/120/144Hz, reproducible feeds, short-drop positioning, and full CPU Focus rallies with early confirmation and timeout. Browser checks cover charged timed returns, armed Focus/CPU return, short-ball chop, settings/movement modes, curved/direct/side and comparison modes, mouse/arrow target motion, idle/expanded/collapsing states, size/opacity/offset controls, charge separation, frozen release/perfect feedback, curved Focus, 1080p/default/narrow HUD and an empty error console.
+
+This is a desktop mouse/keyboard prototype. Narrow layouts scroll the single shot strip; touch gameplay is not a supported control scheme. Multiplayer, earned Focus meters, recorded assets and progression are not implemented. Longer human playtests are still needed for timing difficulty, CPU difficulty, reach/recovery balance and repeated smash/drop tactics.
+
+## Source map
+
+- `src/game/match.ts`: fixed-step rally, contact scheduling, CPU and scoring.
+- `src/game/contact-evaluation.ts`: shared physical contact and timing assessment.
+- `src/game/ball-physics.ts`: aerodynamic integration, collision, forecasting and launch solving.
+- `src/game/focus.ts`: independent Focus state machine and authority commands.
+- `src/game/balance.ts`: central tuning and deterministic feed recipes.
+- `src/game/stroke.ts`, `timing.ts`: charge/release commands and input-clock timing.
+- `src/player/controller.ts`, `footwork.ts`: positioning, bounded motors and stable camera.
+- `src/characters/animation.ts`, `src/game/stroke-motion.ts`: fixed IK and procedural strokes.
+- `src/ui/curved-timing-model.ts`: tapered reference geometry and display-only PERFECT-window mapping.
+- `src/ui/target-timing-model.ts`, `target-timing-hud.ts`: target instrument, comparison sweep, expansion/collapse, release feedback and unified Focus.
+- `src/ui/stroke-hud.ts`, `timing-indicator.ts`, `focus-hud.ts`, `training.ts`: command strip, comparison circles, Focus and optional instruments.
+
+Curved-meter browser testing produced PERFECT returns (-11 to -15ms), CPU responses, successful Focus activation/timeout and a sampled60FPS counter. The idle view is cleaner than the persistent ring and the side placement leaves more central opponent detail visible in the sampled shots. Sustained human preference over the alternatives remains a playtest question. Large custom sizes/offsets can cover more of the playfield.

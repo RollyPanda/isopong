@@ -1,0 +1,26 @@
+# RALLY
+<!-- impeccable:product-schema 1 -->
+## Platform
+web
+## Stack
+Three.js, TypeScript, Vite, custom GLSL; procedural geometry and synthesized audio.
+## Users
+Desktop mouse-and-keyboard players playing first-person table tennis against a local CPU.
+## Product Purpose
+A playable competitive table tennis prototype emphasizing stroke timing, tactical placement and physically limited automatic footwork.
+## Capabilities and Constraints
+Automatic movement defaults on; Assisted supports immediate WASD overrides, Manual gives full movement control. Shared observable-ball forecasts and bounded motor/reach/recovery rules constrain player and CPU. A ball-defined incoming contact deadline is independent of player movement; pace/spin/bounce and contextual recipe startup/tolerance determine release timing. Hold/release Space/E/Q/C/B/X selects topspin/smash/chop/drop/block/lob; LMB permits quick or charged selected returns, RMB defends, Space between points serves once. Forehand/backhand, flick/counterloop/push/punch-block variations are contextual. Snake and separate push/flick/counterloop controls are removed.
+
+The default curved target-rooted meter follows the user's sports-meter reference. A precise crosshair/dot marks landing aim; idle shows only that target. Holding any shot expands a tapered white-fill curve upward; green near its cap maps the existing contextual PERFECT tolerance, with no green for unreachable contact. Release freezes its actual position briefly, gives TIMING feedback and collapses; cancel collapses too. A small gold base gauge is charge. The default side attachment reduces central obstruction; direct-above is selectable. Size50–200%, opacity35–100%, fine offsets and idle crosshair/dot are configurable. Option A ring, adjacent meter and previous three-position approach circles remain alternatives. All use the same release model without changing physics, difficulty or shot quality.
+
+Focus reuses the target/curve as a mint real-time aiming countdown after stroke timing is evaluated. The gold modeled landing dot/leader remains a well-timed-contact estimate refreshed80ms, not guaranteed placement. Diagnostics expose contact/release predictions, actual input error, PERFECT window width/curve percentage and physical reasons, reach, target and modeled landing.
+
+Perfect timing is separate from physically achievable quality: incoming pace/spin, height, balance, momentum, reach, recovery and preparation modify output deterministically. Fixed-length IK supports varied stroke motions. The camera remains stable; actual contact synchronizes paddle arrival and ball reversal.
+
+Z arms one Focus use per rally shortly after opponent contact. A valid timed charged release activates 15% simulation speed and up to 1.2 real seconds of responsive precision aiming; click or timeout confirms. Physical/timing quality remains in force. An independent state machine and global precontact barrier preserve fixed 240Hz physics, single contact and synchronized movement/animation. The CPU can return Focus but does not yet activate its own Focus. No multiplayer exists.
+
+Full matches use 11 points, deuce and best of three, with three CPU difficulties. CPU tactical decisions and physical contacts use the shared assessment. Practice exposes opt-in reproducible spin/pace/placement feeds, rally/contact/timing statistics and optional trajectory guides. F3 exposes real diagnostics; settings include movement, assistance, sound, quality and reduced motion. Flight includes gravity, drag, Magnus spin/decay and swept table/edge/paddle/net collisions. All gameplay state is local and in-memory. Narrow layouts are previews, not touch gameplay.
+## Brand Commitments
+RALLY. The user's references govern a blue/navy arena, luminous ghost athletes, first-person arms, red paddle, compact real-score HUD, six-tile bottom command strip, ball-centered timing and restrained green Focus feedback. No fabricated latency.
+## Evidence on Hand
+Existing playable procedural arena; explicit detailed tactical/gameplay/HUD brief and supplied 4:09 PM screenshot. Automated physics/gameplay tests and browser captures under .impeccable/review. Competitive tuning remains subject to human playtesting.
