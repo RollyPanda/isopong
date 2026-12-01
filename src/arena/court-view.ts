@@ -1,3 +1,4 @@
+import type { PaddleTrail } from "../game/paddle-trail";
 import * as THREE from "three";
 import { TABLE } from "../core/config";
 import type { Character } from "../characters/character";
@@ -15,6 +16,8 @@ interface CourtFrame {
   aim: THREE.Mesh;
   bounce: THREE.Mesh;
   path: THREE.Line;
+  paddleTrails: readonly [PaddleTrail, PaddleTrail];
+  realTime: number;
 }
 
 export class CourtView {
@@ -358,12 +361,33 @@ export class CourtView {
       u * 0.021,
     );
   }
+  private paddleTrail(trail: PaddleTrail, now: number) {
+    const c = this.ctx;
+    c.save();
+    c.fillStyle = trail.style.color;
+    for (let i = 1; i < trail.samples.length; i++) {
+      const a = trail.samples[i - 1],
+        b = trail.samples[i];
+      const points = [a.top, a.bottom, b.bottom, b.top].map((p) => this.at(p));
+      c.globalAlpha =
+        trail.style.opacity *
+        Math.pow(Math.max(0, 1 - (now - a.at) / trail.style.lifetime), 1.5);
+      c.beginPath();
+      points.forEach((p, index) =>
+        index ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y),
+      );
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+  }
   draw(f: CourtFrame) {
     const c = this.ctx,
       u = this.unit;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(this.floor, 0, 0);
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.paddleTrail(f.paddleTrails[1], f.realTime);
     this.athlete(f.opponent, false);
     this.table();
     for (const [mesh, color] of [
@@ -404,6 +428,7 @@ export class CourtView {
         "#071b3270",
       );
     }
+    this.paddleTrail(f.paddleTrails[0], f.realTime);
     this.athlete(f.player, true);
     if (f.ballVisible) {
       const p = this.at(f.ball),

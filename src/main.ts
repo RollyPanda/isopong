@@ -1,3 +1,4 @@
+import { PaddleTrail } from "./game/paddle-trail";
 import { devSettings } from "./game/dev-settings";
 import { CourtView } from "./arena/court-view";
 import { SpinIndicator } from "./ui/spin-indicator";
@@ -70,6 +71,10 @@ try {
   const ball = createBall();
   scene.add(ball);
   const effects = createBallEffects(scene);
+  const paddleTrails = [
+    new PaddleTrail(scene),
+    new PaddleTrail(scene),
+  ] as const;
   const aimRing = new THREE.Mesh(
     new THREE.RingGeometry(0.055, 0.073, 32),
     new THREE.MeshBasicMaterial({
@@ -675,6 +680,23 @@ try {
     // Contact is solved before rendering the stroke so reversal and visible bat arrival share a frame.
     player.root.updateMatrixWorld(true);
     opponent.root.updateMatrixWorld(true);
+    const showPaddleTrails =
+      input.active &&
+      !state.reducedMotion &&
+      (match.phase === "rally" || match.phase === "toss");
+    paddleTrails[0].update(
+      paddle,
+      realTime,
+      (playerContact && contactAge < 0.23) ||
+        (stroke.charging && cue !== null && cue < 0.065 && cue > 0),
+      showPaddleTrails,
+    );
+    paddleTrails[1].update(
+      opponentPaddle,
+      realTime,
+      opponentContact && contactAge < 0.23,
+      showPaddleTrails,
+    );
     if (playerContact && contact.at !== seenContact) {
       seenContact = contact.at;
       paddleWorld.set(0, 0.205, 0.004);
@@ -1050,6 +1072,8 @@ try {
         aim: aimRing,
         bounce: predictionRing,
         path: pathLine,
+        paddleTrails,
+        realTime,
       });
     else renderer?.render(scene, camera);
     renderedOnce = true;
