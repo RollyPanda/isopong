@@ -39,38 +39,9 @@ export function createBallEffects(scene: THREE.Scene) {
   trail.frustumCulled = false;
   scene.add(trail);
   const history: { x: number; y: number; z: number; t: number }[] = [];
-  let lastTime = -1,
-    impactAt = -10;
-  const impact = new THREE.Mesh(
-    new THREE.RingGeometry(0.025, 0.038, 32),
-    new THREE.MeshBasicMaterial({
-      color: 0xc1f3dc,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-  );
-  impact.visible = false;
-  scene.add(impact);
+  let lastTime = -1;
   return {
-    impact(
-      position: { x: number; y: number; z: number },
-      time: number,
-      perfect: boolean,
-    ) {
-      impact.position.set(position.x, position.y, position.z);
-      impact.material.color.setHex(perfect ? 0xc1f3dc : 0xd6e6ff);
-      impactAt = time;
-    },
     update(position: THREE.Vector3, live: boolean, spin = 0, time = 0) {
-      const age = time - impactAt;
-      impact.visible =
-        live &&
-        age >= 0 &&
-        age < 0.2 &&
-        !matchMedia("(prefers-reduced-motion: reduce)").matches;
-      impact.scale.setScalar(1 + age * 8);
-      impact.material.opacity = Math.max(0, 1 - age / 0.2) * 0.75;
       shadow.visible = live;
       trail.visible = live;
       const overTable =

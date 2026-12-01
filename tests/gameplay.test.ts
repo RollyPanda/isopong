@@ -123,7 +123,14 @@ test("practice sustains ordinary click rallies without holding or selecting a ha
     );
     for (const event of m.drainEvents())
       if (event.kind === "paddle") {
-        if (event.side === 0) returns++;
+        if (event.side === 0) {
+          returns++;
+          assert.equal(event.cleanRun, m.cleanRun);
+          assert.equal(event.perfectReturn, m.feedback?.label === "PERFECT");
+        } else {
+          assert.equal(event.cleanRun, 0);
+          assert.equal(event.perfectReturn, false);
+        }
         if (event.side === 1)
           assert.ok(
             reachSolution(m.contact!.position, { x: m.aiX, z: m.aiZ }, 1)
@@ -133,7 +140,11 @@ test("practice sustains ordinary click rallies without holding or selecting a ha
   }
   assert.ok(returns >= 6);
   assert.ok(m.bestRally >= 10);
+  assert.ok(m.bestCleanRun >= 2);
   assert.deepEqual(m.score, [0, 0]);
+  m.newMatch();
+  assert.equal(m.cleanRun, 0);
+  assert.equal(m.bestCleanRun, 0);
 });
 test("Space-style automatic serve completes with no held button or release", () => {
   const m = new Match(),

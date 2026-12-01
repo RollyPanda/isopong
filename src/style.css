@@ -737,9 +737,6 @@ button {
 .opponent-point strong {
   color: #f5acb8;
 }
-.ball-impact .crosshair {
-  animation: contact-pulse 0.24s ease-out;
-}
 .serve-dot.opponent-serve {
   border-color: #f08096;
   background: #ed617e;
@@ -773,15 +770,6 @@ button {
 }
 .crosshair {
   transition: background 0.1s;
-}
-@keyframes contact-pulse {
-  0% {
-    box-shadow: 0 0 0 8px #cae6ff88;
-    background: white;
-  }
-  100% {
-    box-shadow: 0 0 0 15px #cae6ff00;
-  }
 }
 @media (max-width: 650px) {
   .point-callout {
@@ -1065,11 +1053,6 @@ button {
   }
   .timing-track {
     height: 28px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ball-impact .crosshair {
-    animation: none;
   }
 }
 /* Training instruments use the court HUD's existing materials. */
@@ -2722,3 +2705,16 @@ dialog.settings::backdrop {
 }
 
 .return-lobby { color: #c4dcf1; font: 600 12px Inter,Arial,sans-serif; text-decoration:none; padding:5px; }
+
+.contact-burst {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 48px;
+  height: 48px;
+  pointer-events: none;
+}
+.contact-burst svg {
+  display: block;
+  width: 100%;
+}

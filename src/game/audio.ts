@@ -1,5 +1,5 @@
 import type { MatchEvent } from "./match";
-import { synthesizeSound } from "./sound-design";
+import { cleanNoteIndex, synthesizeSound } from "./sound-design";
 /** Cached layered impacts, stereo position, and a short court room response. */
 export class GameAudio {
   private silent = false;
@@ -105,6 +105,7 @@ export class GameAudio {
       return;
     const rounded = {
       ...event,
+      quality: Math.round((event.quality ?? 0.75) * 4) / 4,
       power: Math.round((event.power ?? 0.5) * 10) / 10,
     };
     const key = [
@@ -113,7 +114,9 @@ export class GameAudio {
       event.spin,
       event.strokeType,
       rounded.power,
-      (event.quality ?? 0.75) > 0.97 ? "clean" : "normal",
+      rounded.quality,
+      cleanNoteIndex(event),
+      event.perfectReturn ? 1 : 0,
       Math.round((event.speed ?? 4) / 2),
     ].join(":");
     let buffer = this.cache.get(key);

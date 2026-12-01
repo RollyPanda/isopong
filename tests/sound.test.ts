@@ -53,3 +53,15 @@ test("paddle and table contacts have different waveforms; victories have a longe
   assert.ok(win.length > paddle.length * 4);
   assert.ok(energy(win.subarray(12000)) > 0.1);
 });
+
+test("clean returns build a capped musical phrase and perfect timing changes its attack", () => {
+  const hit = (run: number, perfect = false, side: 0 | 1 = 0) =>
+    synthesizeSound(
+      event("paddle", { cleanRun: run, perfectReturn: perfect, side }),
+    );
+  assert.notDeepEqual(hit(0), hit(1));
+  assert.notDeepEqual(hit(1), hit(2));
+  assert.notDeepEqual(hit(1), hit(1, true));
+  assert.deepEqual(hit(4), hit(12));
+  assert.deepEqual(hit(0, false, 1), hit(3, false, 1));
+});

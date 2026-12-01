@@ -1,3 +1,4 @@
+import { ContactBurst } from "./ui/contact-burst";
 import { PaddleTrail } from "./game/paddle-trail";
 import { devSettings } from "./game/dev-settings";
 import { CourtView } from "./arena/court-view";
@@ -71,6 +72,7 @@ try {
   const ball = createBall();
   scene.add(ball);
   const effects = createBallEffects(scene);
+  const burst = new ContactBurst(hud.root);
   const paddleTrails = [
     new PaddleTrail(scene),
     new PaddleTrail(scene),
@@ -152,6 +154,8 @@ try {
   const newMatch = () => {
     match.practice = state.practice;
     match.newMatch();
+    burst.clear();
+    impactAt = -10;
     controller.reset();
     stroke.cancel();
     frame.stroke = null;
@@ -190,8 +194,11 @@ try {
   };
   input.onLock = (active) => {
     state.mode = active ? "active" : "paused";
-    if (!active) stroke.cancelCharge();
-    else resumeDelay = match.phase === "rally" ? 0.35 : 0;
+    if (!active) {
+      stroke.cancelCharge();
+      burst.clear();
+      impactAt = -10;
+    } else resumeDelay = match.phase === "rally" ? 0.35 : 0;
     hud.setLocked(active);
   };
   input.onFallback = () =>
@@ -244,11 +251,10 @@ try {
     }
     if (focus.state === "EXECUTING") return;
     if (["game", "match"].includes(match.phase)) {
-      if (source === "space") {
-        match.action(held);
-        stroke.cancel();
-      }
-      return;
+      if (source !== "space") return;
+      match.action(held);
+      stroke.cancel();
+      // Continue directly to the first toss of the next game.
     }
     if (match.phase === "ready" || match.phase === "point") {
       if (source !== "space") {
@@ -869,9 +875,8 @@ try {
     audio.playEvents(events);
     for (const event of events)
       if (event.kind === "paddle") {
-        effects.impact(event.position, match.time, (event.quality ?? 0) > 0.98);
+        if (!state.reducedMotion) burst.hit(event, realTime);
         if (event.side === 0) {
-          hud.impact();
           impactAt = realTime;
         }
       }
@@ -1061,6 +1066,11 @@ try {
     );
     if (!state.reducedMotion && realTime - impactAt < 0.09)
       camera.rotation.x += Math.exp(-(realTime - impactAt) * 45) * 0.0015;
+    burst.draw(
+      realTime,
+      activeCamera,
+      input.active && !state.reducedMotion && match.phase === "rally",
+    );
     if (contact) seenRenderContact = contact.at;
     court.canvas.hidden = !inCourt;
     if (inCourt)

@@ -1,5 +1,10 @@
 import type { MatchEvent } from "./match.ts";
 const TAU = Math.PI * 2;
+const cleanNotes = [523.25, 659.25, 783.99, 1046.5];
+export function cleanNoteIndex(event: MatchEvent) {
+  if (event.kind !== "paddle" || event.side !== 0 || !event.cleanRun) return -1;
+  return Math.min(cleanNotes.length - 1, event.cleanRun - 1);
+}
 /** Layered physical impacts, rendered to PCM once and cached by the audio player. */
 export function synthesizeSound(
   event: MatchEvent,
@@ -22,6 +27,21 @@ export function synthesizeSound(
               : kind === "whiff"
                 ? 0.09
                 : 0.12;
+  const note = cleanNoteIndex(event);
+  const resonance = note >= 0 ? cleanNotes[note] : 0;
+  const win = event.side === 0;
+  const notes =
+    kind === "match"
+      ? win
+        ? [523.25, 659.25, 783.99, 1046.5]
+        : [523.25, 392, 329.63, 261.63]
+      : kind === "game"
+        ? win
+          ? [523.25, 659.25, 783.99]
+          : [440, 349.23, 293.66]
+        : win
+          ? [659.25, 987.77]
+          : [329.63, 293.66];
   const out = new Float32Array(Math.ceil(sampleRate * duration));
   let seed = 341 + kind.charCodeAt(0) * 71 + (event.side ?? 0) * 97,
     low = 0,
@@ -63,7 +83,10 @@ export function synthesizeSound(
         tone(t, 1930 * pitch, 125) * 0.12;
       const snap =
         bright * 0.31 * Math.exp(-t * 650) * (1 - Math.exp(-t * 7000));
-      const rubber = tone(t, 210, 85) * 0.11;
+      // A short falling mode gives the blade weight on fast, committed shots.
+      const rubber =
+        tone(t, 245 - 90 * Math.min(1, t * 30), 65) *
+        (0.09 + p * (type === "smash" ? 0.29 : 0.15));
       const friction =
         type === "chop" || type === "push"
           ? 0.2
@@ -74,17 +97,20 @@ export function synthesizeSound(
               : event.spin === "topspin"
                 ? 0.105
                 : 0.035;
-      const sheen =
-        q > 0.97 ? tone(t, 2850, 145) * 0.055 + tone(t, 4210, 180) * 0.025 : 0;
+      const chime = resonance
+        ? tone(t - 0.009, resonance, 32) * (event.perfectReturn ? 0.16 : 0.07) +
+          tone(t - 0.017, resonance * 2, 46) *
+            (event.perfectReturn ? 0.065 : 0.018)
+        : 0;
       v =
         strength *
           (woody +
-            snap +
+            snap * (0.55 + 0.65 * q) +
             rubber +
             brush *
               friction *
               Math.exp(-t * (event.spin === "backspin" ? 42 : 80))) +
-        sheen;
+        chime;
     } else if (kind === "focus") {
       v =
         (tone(t, 520 + t * 900, 35) * 0.13 + brush * 0.04 * Math.exp(-t * 45)) *
@@ -109,15 +135,6 @@ export function synthesizeSound(
     } else if (kind === "let") {
       v = tone(t, 390, 65) * 0.15 + tone(t - 0.075, 470, 70) * 0.13;
     } else {
-      const win = event.side === 0;
-      const notes =
-        kind === "match"
-          ? [523.25, 659.25, 783.99, 1046.5]
-          : kind === "game"
-            ? [523.25, 659.25, 783.99]
-            : win
-              ? [659.25, 987.77]
-              : [329.63, 293.66];
       for (let n = 0; n < notes.length; n++) {
         const at = t - n * 0.085,
           f = notes[n];

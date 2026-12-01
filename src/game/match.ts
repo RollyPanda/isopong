@@ -81,6 +81,8 @@ export interface MatchEvent {
   quality?: number;
   speed?: number;
   spinAmount?: number;
+  cleanRun?: number;
+  perfectReturn?: boolean;
   strokeType?: import("./contact.ts").StrokeType;
 }
 export const STEP = 1 / 240;
@@ -148,6 +150,8 @@ export class Match {
   phaseTime = 0;
   rally = 0;
   bestRally = 0;
+  cleanRun = 0;
+  bestCleanRun = 0;
   lastHitter: Side = 0;
   bounces = 0;
   serveStage: 0 | 1 | 2 = 0;
@@ -202,6 +206,11 @@ export class Match {
             power: this.contact.power,
             spin: this.contact.spin,
             quality: this.contact.quality,
+            cleanRun: side === 0 ? this.cleanRun : 0,
+            perfectReturn:
+              side === 0 &&
+              this.cleanRun > 0 &&
+              this.feedback?.label === "PERFECT",
           }
         : {}),
     });
@@ -236,6 +245,7 @@ export class Match {
     this.phase = "ready";
     this.phaseTime = 0;
     this.rally = 0;
+    this.cleanRun = this.bestCleanRun = 0;
     this.contact = null;
     this.velocity = { x: 0, y: 0, z: 0 };
     this.spin = 0;
@@ -1021,7 +1031,15 @@ export class Match {
     this.strikePlane = null;
     this.playerContactPoint = null;
     this.playerMistake = "";
-    if (side === 0) this.setFeedback(shot, error);
+    if (side === 0) {
+      this.setFeedback(shot, error);
+      const grade = this.feedback?.label;
+      this.cleanRun =
+        grade?.startsWith("GOOD") || grade === "PERFECT"
+          ? this.cleanRun + 1
+          : 0;
+      this.bestCleanRun = Math.max(this.bestCleanRun, this.cleanRun);
+    }
     const body = side === 0 ? player : { x: this.aiX, z: this.aiZ };
     const reach = reachSolution(this.position, body, side);
     shot.positioning = Math.max(0, reach.distance - 0.5);
@@ -1087,6 +1105,7 @@ export class Match {
     };
   }
   private whiff(shot: Stroke, error: number, label: string) {
+    this.cleanRun = 0;
     this.setFeedback(shot, error, label, false);
     this.playerMistake = label;
     this.pendingStroke = null;

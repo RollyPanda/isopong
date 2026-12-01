@@ -71,7 +71,7 @@ export class HUD {
         <label for="difficulty">Opponent difficulty</label><select id="difficulty"><option value="beginner" selected>Beginner</option><option value="club">Club</option><option value="expert">Expert</option></select>
         <label class="check"><input type="checkbox" id="sound-toggle" checked/> Sound <kbd>U</kbd></label>
         <label class="check"><input type="checkbox" id="fps-toggle"/> Show FPS <kbd>F</kbd></label>
-        <label class="check"><input type="checkbox" id="motion-toggle" ${state.reducedMotion ? "checked" : ""}/> Reduce idle motion</label>
+        <label class="check"><input type="checkbox" id="motion-toggle" ${state.reducedMotion ? "checked" : ""}/> Reduce motion</label>
         <button class="reset-button" id="reset-view">Reset position & view</button>
         <button class="reset-button" id="new-match">Start a new match <kbd>N</kbd></button>
         </section><section id="settings-controls" role="tabpanel" aria-labelledby="tab-controls" hidden></section></div>
@@ -310,6 +310,7 @@ export class HUD {
       ...match.games,
       match.server,
       match.rally,
+      match.cleanRun,
       match.winner,
       match.pointText,
       match.lastHitter,
@@ -338,9 +339,11 @@ export class HUD {
     );
     text(
       "sets-label",
-      match.practice
-        ? "CLICK · POSITION · PLACE"
-        : `SETS ${match.games[0]}–${match.games[1]} · BEST OF 3`,
+      match.phase === "rally" && match.cleanRun >= 2
+        ? `${match.cleanRun} CLEAN IN A ROW`
+        : match.practice
+          ? "CLICK · POSITION · PLACE"
+          : `SETS ${match.games[0]}–${match.games[1]} · BEST OF 3`,
     );
     this.root.querySelector(
       ".competitor.blue > span:not(.serve-dot)",
@@ -420,7 +423,15 @@ export class HUD {
           ? `Sets ${match.games[0]}–${match.games[1]} · ${serve} for rematch`
           : match.phase === "game"
             ? `${serve} for the next game`
-            : match.pointText,
+            : [
+                match.pointText,
+                match.rally >= 2 ? `${match.rally}-return rally` : "",
+                match.bestCleanRun >= 2
+                  ? `${match.bestCleanRun} clean in a row`
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" · "),
       );
       callout.classList.toggle(
         "opponent-point",
@@ -434,11 +445,6 @@ export class HUD {
       !this.muted;
     this.onSound(this.muted);
     this.saveSettings();
-  }
-  impact() {
-    this.root.classList.remove("ball-impact");
-    void this.root.offsetWidth;
-    this.root.classList.add("ball-impact");
   }
   toggleFps() {
     this.state.showFps = !this.state.showFps;
