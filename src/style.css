@@ -2720,3 +2720,5 @@ dialog.settings::backdrop {
     grid-row: auto;
   }
 }
+
+.return-lobby { color: #c4dcf1; font: 600 12px Inter,Arial,sans-serif; text-decoration:none; padding:5px; }

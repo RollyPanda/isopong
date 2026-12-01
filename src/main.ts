@@ -387,6 +387,15 @@ try {
       `${spinKeys} add spin · Esc pauses`;
   };
   hud.onBindings();
+  const requestedView = location.pathname.endsWith("/2d")
+    ? "court"
+    : location.pathname.endsWith("/3d")
+      ? "firstPerson"
+      : null;
+  if (requestedView && (requestedView === "court" || renderer)) {
+    viewSelect.value = requestedView;
+    viewSelect.dispatchEvent(new Event("change"));
+  }
   function tick(now: number) {
     if (
       renderedOnce &&
