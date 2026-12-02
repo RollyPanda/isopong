@@ -5,3 +5,5 @@ dist/
 .impeccable/review/
 .vercel
 .env*
+
+server/generated/

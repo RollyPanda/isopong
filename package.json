@@ -5,15 +5,20 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && node server/build.mjs && vite build",
     "check": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "party:server": "node --experimental-strip-types server/index.ts"
   },
   "dependencies": {
-    "three": "^0.181.0"
+    "@vercel/sandbox": "^5.1.0",
+    "three": "^0.181.0",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@types/three": "^0.181.0",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.3",
     "vite": "^7.2.2"
   }

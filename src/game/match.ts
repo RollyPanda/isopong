@@ -167,6 +167,10 @@ export class Match {
   private flightAge = 0;
   private pendingStroke: Stroke | null = null;
   private seenStroke = -1;
+  private seenFarStroke = -1;
+  private farHuman: PlayerFrame | null = null;
+  private farCleanRun = 0;
+  private swingSide: Side = 0;
   private nextSwingAt = 0;
   private contactOpportunityAt: number | null = null;
   private playerMistake = "";
@@ -206,11 +210,11 @@ export class Match {
             power: this.contact.power,
             spin: this.contact.spin,
             quality: this.contact.quality,
-            cleanRun: side === 0 ? this.cleanRun : 0,
+            cleanRun: side === 0 ? this.cleanRun : this.farCleanRun,
             perfectReturn:
-              side === 0 &&
-              this.cleanRun > 0 &&
-              this.feedback?.label === "PERFECT",
+              this.contact.strokeType !== "serve" &&
+              (side === 0 ? this.cleanRun : this.farCleanRun) > 0 &&
+              this.contact.quality === 1,
           }
         : {}),
     });
@@ -238,7 +242,12 @@ export class Match {
     this.aiZ = this.aiTargetZ = -2.9;
     this.resetPoint();
   }
+  /** Replay the interrupted point, retaining completed points, games and service order. */
+  replayPoint() {
+    if (this.phase === "rally" || this.phase === "toss") this.resetPoint();
+  }
   private resetPoint() {
+    this.farCleanRun = 0;
     this.rallyId++;
     this.focusReservation = null;
     this.focusContacts.clear();
@@ -292,13 +301,18 @@ export class Match {
     this.strikePlane = null;
     this.playerContactPoint = null;
     this.position =
-      this.server === 0
+      this.server === 0 || this.farHuman
         ? clone(heldBall)
         : { x: this.aiX, y: 1.25, z: this.aiZ + 0.5 };
     // A short toss crosses from the serving palm toward the paddle.
-    this.velocity = { x: this.server === 0 ? 0.88 : 0, y: 1.9, z: 0 };
+    this.velocity = { x: this.server === 0 ? 0.88 : this.farHuman ? -0.88 : 0, y: 1.9, z: 0 };
   }
-  update(dt: number, player: PlayerFrame, heldBall: V3) {
+  update(dt: number, player: PlayerFrame, heldBall: V3, farHuman: PlayerFrame | null = null) {
+    this.farHuman = farHuman;
+    if (farHuman) {
+      this.aiX = farHuman.x;
+      this.aiZ = farHuman.z;
+    }
     this.events.length = 0;
     if (dt > 0) {
       this.playerVelocity = {
@@ -314,7 +328,7 @@ export class Match {
     this.heldBall = { ...heldBall };
     if (this.phase === "ready") {
       this.position =
-        this.server === 0
+        this.server === 0 || this.farHuman
           ? clone(heldBall)
           : { x: this.aiX, y: 1.25, z: this.aiZ + 0.5 };
     }
@@ -340,51 +354,21 @@ export class Match {
     this.time += dt;
     this.physicsSteps++;
     this.phaseTime += dt;
-    if (player.stroke && player.stroke.id !== this.seenStroke) {
-      this.seenStroke = player.stroke.id;
-      if (
-        (this.phase === "toss" && this.server === 0) ||
-        (this.phase === "rally" && this.lastHitter === 1)
-      ) {
-        this.pendingStroke = { ...player.stroke };
+    const receiver = other(this.lastHitter);
+    const activeSeat = this.phase === "toss" ? this.server : receiver;
+    const human = activeSeat === 0 ? player : this.farHuman;
+    if (human?.stroke && human.stroke.id !== (activeSeat === 0 ? this.seenStroke : this.seenFarStroke)) {
+      if (activeSeat === 0) this.seenStroke = human.stroke.id;
+      else this.seenFarStroke = human.stroke.id;
+      if (this.phase === "toss" || this.phase === "rally") {
+        this.pendingStroke = { ...human.stroke };
+        this.swingSide = activeSeat;
         if (this.phase === "rally" && this.pendingStroke.recipe)
-          this.evaluateRelease(this.pendingStroke, player);
+          this.evaluateRelease(this.pendingStroke, player, activeSeat);
       }
     }
     const cfg = CPU_CONFIG[this.difficulty];
-    this.aiClock += dt;
-    if (this.aiClock >= cfg.reaction) {
-      this.aiClock = 0;
-      const incoming = this.phase === "rally" && this.velocity.z < 0;
-      const plane = incoming ? this.returnPlane() : -2.4;
-      const forecast = incoming
-        ? predictContact(this, plane, this.bounces === 1 ? 0 : 1)
-        : null;
-      if (forecast) {
-        const target = contactBodyTarget(
-          forecast.position,
-          1,
-          this.aiStroke?.recipe ?? "topspin",
-        );
-        this.aiTargetZ = target.z;
-        this.aiTarget = target.x;
-        if (!this.aiStroke) this.aiStroke = this.aiShot(false, player);
-      } else if (!incoming) {
-        const ready = this.recoveryTarget(1, player);
-        this.aiTargetZ = ready.z;
-        this.aiTarget = ready.x;
-      }
-    }
-    const ai = this.aiMotor.step(
-      { x: this.aiX, z: this.aiZ },
-      { x: this.aiTarget, z: this.aiTargetZ },
-      dt,
-      1,
-      cfg.speed / FOOTWORK_CONFIG.maximumLateralSpeed,
-      this.time < this.readyAt[1],
-    );
-    this.aiX = ai.x;
-    this.aiZ = ai.z;
+    if (!this.farHuman) this.moveCPU(dt, player);
     if (this.phase === "point") {
       if (this.netRebound) {
         const previous = clone(this.position);
@@ -415,10 +399,10 @@ export class Match {
       return;
     if (this.phase === "toss") {
       this.integrate(dt);
-      if (this.server === 1 && this.phaseTime >= 0.38) {
+      if (this.server === 1 && !this.farHuman && this.phaseTime >= 0.38) {
         this.serve(this.aiShot(true, player), 0);
       } else if (
-        this.server === 0 &&
+        (this.server === 0 || this.farHuman) &&
         this.automaticServe &&
         this.phaseTime >= 0.38
       ) {
@@ -467,11 +451,11 @@ export class Match {
       if (this.phase !== "rally") return;
     }
     if (this.bounces === 1 && this.serveStage === 2) {
-      if (this.lastHitter === 1 && this.velocity.z > 0) {
+      if ((receiver === 0 || this.farHuman) && this.velocity.z * sign(receiver) > 0) {
         const plane = this.focusReservation?.plane ?? this.returnPlane();
         const remaining = (plane - this.position.z) / this.velocity.z;
         const idealAt = this.contactOpportunityAt ?? this.time + remaining;
-        if (previous.z <= plane && this.position.z >= plane)
+        if ((previous.z - plane) * sign(receiver) <= 0 && (this.position.z - plane) * sign(receiver) >= 0)
           this.contactOpportunityAt = idealAt;
         const shot = this.pendingStroke;
         if (shot && this.time >= shot.releasedAt + (shot.startup ?? WINDUP)) {
@@ -479,7 +463,7 @@ export class Match {
             shot.timingError ??
             shot.releasedAt + (shot.startup ?? WINDUP) - idealAt;
           const context = shot.recipe
-            ? this.assessment(0, player, shot, true)
+            ? this.assessment(receiver, player, shot, true)
             : null;
           const window = shot.releaseWindow;
           const buffer =
@@ -491,7 +475,7 @@ export class Match {
           else if (remaining <= 0.005) {
             if (rawError > late || remaining < -late)
               this.whiff(shot, rawError, shot.recipe ? "LATE" : "TOO LATE");
-            else if (!this.canReach(0, player))
+            else if (!this.canReach(receiver, player))
               this.whiff(shot, error, "OUT OF REACH");
             else {
               const paddle = {
@@ -515,7 +499,7 @@ export class Match {
                 },
               );
               if (sweep.hit) {
-                this.hit(0, player, shot, error);
+                this.hit(receiver, player, shot, error);
                 return;
               }
               this.whiff(shot, error, "TOO LATE");
@@ -524,6 +508,7 @@ export class Match {
         }
       }
       if (
+        !this.farHuman &&
         this.lastHitter === 0 &&
         this.velocity.z < 0 &&
         previous.z >= this.returnPlane() - 0.14 &&
@@ -580,6 +565,42 @@ export class Match {
       );
     }
   }
+  private moveCPU(dt: number, player: PlayerFrame) {
+    const cfg = CPU_CONFIG[this.difficulty];
+    this.aiClock += dt;
+    if (this.aiClock >= cfg.reaction) {
+      this.aiClock = 0;
+      const incoming = this.phase === "rally" && this.velocity.z < 0;
+      const plane = incoming ? this.returnPlane() : -2.4;
+      const forecast = incoming
+        ? predictContact(this, plane, this.bounces === 1 ? 0 : 1)
+        : null;
+      if (forecast) {
+        const target = contactBodyTarget(
+          forecast.position,
+          1,
+          this.aiStroke?.recipe ?? "topspin",
+        );
+        this.aiTargetZ = target.z;
+        this.aiTarget = target.x;
+        if (!this.aiStroke) this.aiStroke = this.aiShot(false, player);
+      } else if (!incoming) {
+        const ready = this.recoveryTarget(1, player);
+        this.aiTargetZ = ready.z;
+        this.aiTarget = ready.x;
+      }
+    }
+    const ai = this.aiMotor.step(
+      { x: this.aiX, z: this.aiZ },
+      { x: this.aiTarget, z: this.aiTargetZ },
+      dt,
+      1,
+      cfg.speed / FOOTWORK_CONFIG.maximumLateralSpeed,
+      this.time < this.readyAt[1],
+    );
+    this.aiX = ai.x;
+    this.aiZ = ai.z;
+  }
   private integrate(dt: number) {
     integrateFlight(this, dt);
   }
@@ -588,8 +609,8 @@ export class Match {
       quality = timingQuality(error);
     this.position.x = clamp(this.position.x, -0.48, 0.48);
     this.position.z =
-      this.server === 0
-        ? Math.max(1.65, this.heldBall.z)
+      this.server === 0 || this.farHuman
+        ? s * Math.max(1.65, s * this.heldBall.z)
         : Math.min(-1.65, this.aiZ + 0.5);
     this.position.y = clamp(this.position.y, 1.19, 1.35);
     const flight = serveFlight(this.position, shot, error);
@@ -692,7 +713,7 @@ export class Match {
         prediction.position.y >= FOOTWORK_CONFIG.minimumContactHeight &&
         prediction.position.y <= 1.8
       ) {
-        if (side === 1 && depth === preferred) {
+        if ((side === 1 || this.farHuman) && depth === preferred) {
           chosen = depth;
           break;
         }
@@ -700,7 +721,7 @@ export class Match {
           bestHeightError = Math.abs(prediction.position.y - 1);
           chosen = depth;
         }
-        if (side === -1 && prediction.position.y >= 1.0) {
+        if (!this.farHuman && side === -1 && prediction.position.y >= 1.0) {
           chosen = depth;
           break;
         }
@@ -719,8 +740,8 @@ export class Match {
     return this.strikePlane;
   }
   /** Shared target for automatic footwork and paddle timing. Hold it through late contact. */
-  plannedPlayerContact(): V3 | null {
-    if (this.phase !== "rally" || this.lastHitter !== 1 || this.velocity.z <= 0)
+  plannedPlayerContact(side: Side = 0): V3 | null {
+    if (this.phase !== "rally" || this.lastHitter === side || this.velocity.z * sign(side) <= 0)
       return null;
     this.returnPlane();
     return this.playerContactPoint ? { ...this.playerContactPoint } : null;
@@ -785,8 +806,8 @@ export class Match {
         : {
             x: this.aiX,
             z: this.aiZ,
-            vx: this.aiMotor.velocity.x,
-            vz: this.aiMotor.velocity.z,
+            vx: this.farHuman?.vx ?? this.aiMotor.velocity.x,
+            vz: this.farHuman?.vz ?? this.aiMotor.velocity.z,
             recovery: this.recoveryRemaining(1),
           };
     const c = evaluateContact({
@@ -817,9 +838,9 @@ export class Match {
     }
     return c;
   }
-  evaluateRelease(shot: Stroke, player: PlayerFrame) {
+  evaluateRelease(shot: Stroke, player: PlayerFrame, side: Side = 0) {
     this.returnPlane();
-    const context = this.assessment(0, player, shot);
+    const context = this.assessment(side, player, shot);
     shot.releaseWindow = {
       good: context.goodTolerance,
       perfect: context.perfectTolerance,
@@ -1040,6 +1061,10 @@ export class Match {
           : 0;
       this.bestCleanRun = Math.max(this.bestCleanRun, this.cleanRun);
     }
+    if (side === 1 && this.farHuman) {
+      const grade = evaluatedTiming(error, assessment).label;
+      this.farCleanRun = grade === "PERFECT" || grade === "GOOD" ? this.farCleanRun + 1 : 0;
+    }
     const body = side === 0 ? player : { x: this.aiX, z: this.aiZ };
     const reach = reachSolution(this.position, body, side);
     shot.positioning = Math.max(0, reach.distance - 0.5);
@@ -1067,7 +1092,7 @@ export class Match {
       this.velocity.y,
       this.velocity.z,
     );
-    const f = strokeFlight(this.position, shot, error, incoming);
+    const f = strokeFlight(this.position, shot, error, incoming, this.farHuman ? sign(side) : 1);
     this.predictedLanding = predictLanding(f);
     this.position = f.position;
     this.velocity = f.velocity;
@@ -1105,11 +1130,12 @@ export class Match {
     };
   }
   private whiff(shot: Stroke, error: number, label: string) {
-    this.cleanRun = 0;
+    if (this.swingSide === 0) this.cleanRun = 0;
+    else this.farCleanRun = 0;
     this.setFeedback(shot, error, label, false);
     this.playerMistake = label;
     this.pendingStroke = null;
-    this.emit("whiff", 0, label);
+    this.emit("whiff", this.swingSide, label);
   }
   focusEligibility(player: PlayerFrame, shot: Stroke) {
     const valid =
@@ -1232,10 +1258,10 @@ export class Match {
   cancelFocus() {
     this.focusReservation = null;
   }
-  releaseIn(player: PlayerFrame, startup = 0.025): number | null {
-    if (this.phase === "toss" && this.server === 0)
+  releaseIn(player: PlayerFrame, startup = 0.025, side: Side = 0): number | null {
+    if (this.phase === "toss" && this.server === side)
       return 0.38 - this.phaseTime - WINDUP;
-    if (this.phase !== "rally" || this.lastHitter !== 1 || this.velocity.z <= 0)
+    if (this.phase !== "rally" || this.lastHitter === side || this.velocity.z * sign(side) <= 0)
       return null;
     if (this.isServe && this.serveStage === 0) return null;
     this.returnPlane();

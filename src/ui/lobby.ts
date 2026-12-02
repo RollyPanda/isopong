@@ -248,13 +248,13 @@ function homepage() {
     <section class="welcome-card"><div class="welcome-mark" aria-hidden="true">?</div><div><h2>New to IsoPong?</h2><p>Aim your shot, hold to prepare, then release in the green.</p></div><a class="outline-link" href="/how-to-play">Learn to play</a></section>
     <section class="home-section"><div class="section-heading"><h2>Find your game</h2><span>More ways to play</span></div><div class="mode-grid">
       ${[
-        ["/party", "Party", "Bring your friends to the table.", "♧"],
+        ["/party?create=1", "Challenge a friend", "Share a private table.", "♧"],
         ["/park", "Park", "Find a table. Stay for a rally.", "⊞"],
         ["/career", "YourCareer", "Every player starts somewhere.", "◇"],
       ]
         .map(
           ([url, title, copy, icon]) =>
-            `<a href="${url}" class="mode-card"><span aria-hidden="true">${icon}</span><h3>${title}</h3><p>${copy}</p><small>Coming soon</small></a>`,
+            `<a href="${url}" class="mode-card"><span aria-hidden="true">${icon}</span><h3>${title}</h3><p>${copy}</p><small>${url.startsWith("/party") ? "Create or join" : "Coming soon"}</small></a>`,
         )
         .join("")}
     </div></section>
@@ -314,7 +314,7 @@ app.addEventListener("click", (e) => {
     (e as MouseEvent).metaKey ||
     (e as MouseEvent).shiftKey ||
     link.origin !== location.origin ||
-    link.pathname.startsWith("/play/")
+    (link.pathname.startsWith("/play/") || link.pathname === "/party")
   )
     return;
   e.preventDefault();

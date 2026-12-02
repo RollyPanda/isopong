@@ -1,5 +1,9 @@
 async function start() {
   const path = location.pathname.replace(/\/$/, "") || "/";
+  if (path === "/party" || path.startsWith("/party/")) {
+    await import("./online/party");
+    return;
+  }
   if (path === "/play/2d" || path === "/play/3d") {
     const { state } = await import("./core/state");
     state.view = path.endsWith("2d") ? "court" : "firstPerson";

@@ -1,0 +1,44 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import type {WebSocket} from "ws";
+import {Rooms} from "../server/rooms.ts";
+import {VERSION} from "../src/online/protocol.ts";
+
+function table(){
+  let now=1000;
+  const service=new Rooms(()=>now);
+  function socket(){
+    const messages:any[]=[];
+    const ws={readyState:1,send:(data:string)=>messages.push(JSON.parse(data)),close(){}} as unknown as WebSocket;
+    return {messages,send:(type:string,fields={})=>service.message(ws,{type,v:VERSION,...fields}),
+      disconnect:()=>service.disconnect(ws),last:(type:string)=>messages.findLast(m=>m.type===type)};
+  }
+  const a=socket(),b=socket();a.send("create");const {code,token}=a.last("seat");b.send("join",{code});
+  function tick(ms:number){for(let i=0;i<ms;i+=8){now+=8;service.tick();}}
+  return {a,b,code,token,socket,tick};
+}
+test("private invitations have two seats, require both ready and cancel immediately",()=>{
+  const {a,b,code,socket}=table();const third=socket();third.send("join",{code});assert.match(third.last("error").reason,/two players/);
+  b.send("ready");assert.equal(b.last("room").status,"waiting");a.send("cancel");assert.ok(b.last("closed"));third.send("join",{code});assert.match(third.last("error").reason,/expired/);
+});
+test("a reconnected seat replays its unfinished rally exactly once; a second disconnect forfeits",()=>{
+  const {a,b,code,token,socket,tick}=table();a.send("ready");b.send("ready");tick(40);
+  const frame=a.last("frame");
+  a.send("input",{match:frame.match,rally:frame.rally,seq:80,at:frame.at,action:"press",recipe:"topspin",dx:0,dz:0,yaw:0,pitch:-.42});tick(300);
+  assert.equal(b.last("frame").phase,"toss");a.disconnect();assert.equal(b.last("room").status,"paused");
+  const guest=socket();guest.send("resume",{code,token:"bad"});assert.ok(guest.last("error"));
+  const fresh=socket();fresh.send("resume",{code,token});tick(40);
+  const resumed=fresh.last("frame");assert.equal(resumed.phase,"ready");assert.deepEqual(resumed.score,[0,0]);assert.ok(resumed.rally>frame.rally);
+  fresh.send("input",{match:frame.match,rally:frame.rally,seq:1,at:resumed.at,action:"press",recipe:"topspin",dx:0,dz:0,yaw:0,pitch:-.42});tick(200);
+  assert.equal(b.last("frame").phase,"ready");
+  fresh.send("input",{match:resumed.match,rally:resumed.rally,seq:2,at:resumed.at+200,action:"press",recipe:"topspin",dx:0,dz:0,yaw:0,pitch:-.42});tick(200);
+  assert.equal(b.last("frame").phase,"toss");
+  fresh.disconnect();assert.equal(b.last("room").winner,1);
+});
+test("grace expiry, rematch and simultaneous loss produce one unambiguous result",()=>{
+  const {a,b,socket,code,token,tick}=table();a.send("ready");b.send("ready");const id=b.last("room").match;
+  a.disconnect();tick(30010);assert.equal(b.last("room").winner,1);
+  const fresh=socket();fresh.send("resume",{code,token});fresh.send("ready");b.send("ready");tick(40);
+  assert.notEqual(b.last("room").match,id);assert.deepEqual(b.last("frame").games,[0,0]);
+  fresh.disconnect();b.disconnect();const spectator=socket();spectator.send("resume",{code,token});assert.equal(spectator.last("room").winner,null);
+});
