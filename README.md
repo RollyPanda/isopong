@@ -4,11 +4,17 @@
 
 # RALLY 1.5.0
 
-An offline table tennis game with first-person and fixed 2D court views built with Three.js, TypeScript and Vite. The blue arena, ghost athletes and red paddle are procedural. Play against the CPU or use reproducible practice feeds.
+A browser table tennis game with first-person and fixed 2D court views built with Three.js, TypeScript and Vite. The blue arena, ghost athletes and red paddle are procedural. Play against the CPU or use reproducible practice feeds.
 
 ## Run
 
 `npm install`, then `npm run dev`. `npm test` runs the physics/gameplay suite; `npm run build` checks TypeScript and builds `dist`.
+
+## Private 1v1 alpha
+
+Open `/party`, choose **Challenge a friend**, and send the link or six-character code. Both players choose **Ready to play**. Each can select their own camera and use their saved shot bindings. A refreshed tab has 30 seconds to reclaim its seat and replay the interrupted point. Each seat gets one interruption per match.
+
+For local development, run `npm run party:server` and `npm run dev` in separate terminals. The Vite proxy forwards the private WebSocket to port 3031. The Vercel deployment uses `POST /api/party` to locate or start a regional Node worker on Vercel Sandbox. The worker owns all private rooms in memory, advances the shared match at 240 Hz and sends snapshots at about 30 Hz. A 105 ms input buffer and short server-generated trajectories align release cues across ordinary network delays. The alpha worker has a 45-minute session limit. A worker restart voids unfinished tables. To disable the bootstrap, deploy with `ISOPONG_PRIVATE_ALPHA=off`.
 
 ## Controls
 
@@ -62,7 +68,7 @@ Z arms Focus shortly after the opponent hits. Arming does not slow the rally or 
 
 A valid activation reserves one contact, smoothly slows the whole simulation toward 15%, and opens up to 1.2 real seconds of responsive mouse/arrow aiming. Click to confirm early or wait for timeout. The restrained vignette, brighter ball, landing/countdown ring, projected flight, small indicator and filtered audio identify Focus. Confirmation preserves the actual stroke's timing, spin, power and balance; it does not manufacture a perfect return or guaranteed winner. The CPU can return it.
 
-`src/game/focus.ts` owns READY, CHARGING, ACTIVATING, AIMING, EXECUTING, RECOVERY and UNAVAILABLE. Physics remains at 240Hz with unchanged constants; scaled simulation accumulation slows ball, bodies and animations together. Input, UI, aim and countdown run on real time. A global precontact barrier can hold the whole simulation at reserved contact until confirmation. Rally/activation IDs prevent repeated contacts or stale commands. Availability is an injected policy with one use per player per rally initially. The offline CPU does not currently trigger its own Focus. The authority boundary supports later server control; networking is not implemented.
+`src/game/focus.ts` owns READY, CHARGING, ACTIVATING, AIMING, EXECUTING, RECOVERY and UNAVAILABLE. Physics remains at 240Hz with unchanged constants; scaled simulation accumulation slows ball, bodies and animations together. Input, UI, aim and countdown run on real time. A global precontact barrier can hold the whole simulation at reserved contact until confirmation. Rally/activation IDs prevent repeated contacts or stale commands. Availability is an injected policy with one use per player per rally initially. The offline CPU does not currently trigger its own Focus. Private matches use a single server clock with Focus disabled.
 
 ## Physics, CPU and feedback
 

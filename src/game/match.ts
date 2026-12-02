@@ -305,9 +305,18 @@ export class Match {
         ? clone(heldBall)
         : { x: this.aiX, y: 1.25, z: this.aiZ + 0.5 };
     // A short toss crosses from the serving palm toward the paddle.
-    this.velocity = { x: this.server === 0 ? 0.88 : this.farHuman ? -0.88 : 0, y: 1.9, z: 0 };
+    this.velocity = {
+      x: this.server === 0 ? 0.88 : this.farHuman ? -0.88 : 0,
+      y: 1.9,
+      z: 0,
+    };
   }
-  update(dt: number, player: PlayerFrame, heldBall: V3, farHuman: PlayerFrame | null = null) {
+  update(
+    dt: number,
+    player: PlayerFrame,
+    heldBall: V3,
+    farHuman: PlayerFrame | null = null,
+  ) {
     this.farHuman = farHuman;
     if (farHuman) {
       this.aiX = farHuman.x;
@@ -356,8 +365,15 @@ export class Match {
     this.phaseTime += dt;
     const receiver = other(this.lastHitter);
     const activeSeat = this.phase === "toss" ? this.server : receiver;
+    // An off-turn solo release must never arm a return on a later ball.
+    if (!this.farHuman && activeSeat !== 0 && player.stroke)
+      this.seenStroke = player.stroke.id;
     const human = activeSeat === 0 ? player : this.farHuman;
-    if (human?.stroke && human.stroke.id !== (activeSeat === 0 ? this.seenStroke : this.seenFarStroke)) {
+    if (
+      human?.stroke &&
+      human.stroke.id !==
+        (activeSeat === 0 ? this.seenStroke : this.seenFarStroke)
+    ) {
       if (activeSeat === 0) this.seenStroke = human.stroke.id;
       else this.seenFarStroke = human.stroke.id;
       if (this.phase === "toss" || this.phase === "rally") {
@@ -451,11 +467,17 @@ export class Match {
       if (this.phase !== "rally") return;
     }
     if (this.bounces === 1 && this.serveStage === 2) {
-      if ((receiver === 0 || this.farHuman) && this.velocity.z * sign(receiver) > 0) {
+      if (
+        (receiver === 0 || this.farHuman) &&
+        this.velocity.z * sign(receiver) > 0
+      ) {
         const plane = this.focusReservation?.plane ?? this.returnPlane();
         const remaining = (plane - this.position.z) / this.velocity.z;
         const idealAt = this.contactOpportunityAt ?? this.time + remaining;
-        if ((previous.z - plane) * sign(receiver) <= 0 && (this.position.z - plane) * sign(receiver) >= 0)
+        if (
+          (previous.z - plane) * sign(receiver) <= 0 &&
+          (this.position.z - plane) * sign(receiver) >= 0
+        )
           this.contactOpportunityAt = idealAt;
         const shot = this.pendingStroke;
         if (shot && this.time >= shot.releasedAt + (shot.startup ?? WINDUP)) {
@@ -741,7 +763,11 @@ export class Match {
   }
   /** Shared target for automatic footwork and paddle timing. Hold it through late contact. */
   plannedPlayerContact(side: Side = 0): V3 | null {
-    if (this.phase !== "rally" || this.lastHitter === side || this.velocity.z * sign(side) <= 0)
+    if (
+      this.phase !== "rally" ||
+      this.lastHitter === side ||
+      this.velocity.z * sign(side) <= 0
+    )
       return null;
     this.returnPlane();
     return this.playerContactPoint ? { ...this.playerContactPoint } : null;
@@ -1063,7 +1089,8 @@ export class Match {
     }
     if (side === 1 && this.farHuman) {
       const grade = evaluatedTiming(error, assessment).label;
-      this.farCleanRun = grade === "PERFECT" || grade === "GOOD" ? this.farCleanRun + 1 : 0;
+      this.farCleanRun =
+        grade === "PERFECT" || grade === "GOOD" ? this.farCleanRun + 1 : 0;
     }
     const body = side === 0 ? player : { x: this.aiX, z: this.aiZ };
     const reach = reachSolution(this.position, body, side);
@@ -1092,7 +1119,13 @@ export class Match {
       this.velocity.y,
       this.velocity.z,
     );
-    const f = strokeFlight(this.position, shot, error, incoming, this.farHuman ? sign(side) : 1);
+    const f = strokeFlight(
+      this.position,
+      shot,
+      error,
+      incoming,
+      this.farHuman ? sign(side) : 1,
+    );
     this.predictedLanding = predictLanding(f);
     this.position = f.position;
     this.velocity = f.velocity;
@@ -1258,10 +1291,18 @@ export class Match {
   cancelFocus() {
     this.focusReservation = null;
   }
-  releaseIn(player: PlayerFrame, startup = 0.025, side: Side = 0): number | null {
+  releaseIn(
+    player: PlayerFrame,
+    startup = 0.025,
+    side: Side = 0,
+  ): number | null {
     if (this.phase === "toss" && this.server === side)
       return 0.38 - this.phaseTime - WINDUP;
-    if (this.phase !== "rally" || this.lastHitter === side || this.velocity.z * sign(side) <= 0)
+    if (
+      this.phase !== "rally" ||
+      this.lastHitter === side ||
+      this.velocity.z * sign(side) <= 0
+    )
       return null;
     if (this.isServe && this.serveStage === 0) return null;
     this.returnPlane();

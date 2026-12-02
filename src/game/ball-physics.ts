@@ -302,7 +302,8 @@ export function strokeFlight(
     Math.max(0.02, timingScale - perfect);
   if (miss !== 0) {
     flight.velocity.x +=
-      lateralSign * miss *
+      lateralSign *
+        miss *
         (shot.assessment ? 0.18 + shot.power * 0.18 : 0.35 + shot.power * 0.7) +
       lateralSign * Math.sign(miss) * shot.overcharge * Math.abs(miss) * 0.35;
     flight.velocity.y +=
@@ -313,7 +314,9 @@ export function strokeFlight(
   }
   const stretch = shot.positioning ?? 0;
   flight.velocity.x +=
-    Math.sign(origin.x - shot.aim.x || shot.aim.yaw || lateralSign) * stretch * 0.13;
+    Math.sign(origin.x - shot.aim.x || shot.aim.yaw || lateralSign) *
+    stretch *
+    0.13;
   flight.velocity.y -= stretch * 0.1;
   const nominalFace =
     shot.spin === "topspin" ? -0.38 : shot.spin === "backspin" ? 0.48 : -0.08;
