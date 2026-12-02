@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/party.mjs": {
-      "includeFiles": "server/generated/party.cjs",
+      "includeFiles": "server/generated/*.cjs",
       "maxDuration": 60
     }
   },

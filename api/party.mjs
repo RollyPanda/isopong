@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import {createHash} from "node:crypto";
 import { join } from "node:path";
-import { Sandbox } from "@vercel/sandbox";
+import platform from "../server/generated/platform.cjs";
+const {Sandbox}=platform;
 
 let starting;
 let cached;
