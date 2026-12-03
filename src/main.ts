@@ -1,3 +1,4 @@
+import { SessionExperience } from "./ui/session-experience";
 import { devSettings } from "./game/dev-settings";
 import { CourtView } from "./arena/court-view";
 import { SpinIndicator } from "./ui/spin-indicator";
@@ -143,7 +144,13 @@ try {
       inputRate,
     );
   const paddleWorld = new THREE.Vector3();
+  const experience = new SessionExperience(
+    hud.root,
+    new URLSearchParams(location.search).has("learn"),
+    () => hud.key("topspin"),
+  );
   const newMatch = () => {
+    experience.reset();
     match.practice = state.practice;
     match.newMatch();
     controller.reset();
@@ -154,6 +161,16 @@ try {
     lastRally = match.rallyId;
     audio.setFocus(0);
     hud.updateMatch(match);
+    experience.update(match, [], input.active);
+  };
+  experience.onRematch = () => {
+    newMatch();
+    hud.onEnter();
+  };
+  experience.onBeginMatch = () => {
+    state.practice = false;
+    newMatch();
+    hud.onEnter();
   };
   const changeMode = () => {
     state.practice = !state.practice;
@@ -178,6 +195,7 @@ try {
     newMatch();
   };
   hud.onEnter = () => {
+    if (match.phase === "match") newMatch();
     hud.root.querySelector<HTMLButtonElement>("#enter")!.blur();
     audio.unlock();
     void input.lock();
@@ -355,6 +373,32 @@ try {
     hud.root.querySelector<HTMLButtonElement>("#cycle-view")!.hidden = true;
   }
   hud.saveSettings = restoreSettings(hud.root.querySelector("#settings")!);
+  const launch = new URLSearchParams(location.search);
+  const level = launch.get("difficulty");
+  if (level && ["beginner", "club", "expert"].includes(level)) {
+    match.difficulty = level as typeof match.difficulty;
+    hud.root.querySelector<HTMLSelectElement>("#difficulty")!.value = level;
+  }
+  if (launch.has("practice") || launch.has("learn")) {
+    state.practice = true;
+    hud.root.querySelector(".entry-title")!.textContent = launch.has("learn")
+      ? "Learn one return at a time."
+      : "Find your rhythm.";
+    hud.root.querySelector(".entry-subtitle")!.textContent =
+      `Press ${hud.key("topspin")} to receive a feed. Try a quick click to return, then add charging.`;
+    hud.root.querySelector("#enter")!.innerHTML =
+      "START PRACTICE <kbd>ENTER</kbd>";
+    if (launch.has("learn")) {
+      match.difficulty = "beginner";
+      hud.root.querySelector<HTMLSelectElement>("#difficulty")!.value =
+        "beginner";
+      state.movementMode = "automatic";
+      hud.root.querySelector<HTMLSelectElement>("#movement-mode")!.value =
+        "automatic";
+    }
+    newMatch();
+  }
+
   hud.onBindings = () => {
     for (const button of hud.root.querySelectorAll<HTMLButtonElement>(
       "[data-shot]",
@@ -842,6 +886,8 @@ try {
     );
     const events = match.drainEvents();
     audio.playEvents(events);
+    if (match.phase === "match" && input.active) input.pause();
+    experience.update(match, events, input.active);
     if (
       ["point", "game", "match", "ready"].includes(match.phase) &&
       stroke.charging

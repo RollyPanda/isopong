@@ -80,6 +80,7 @@ export type RoomStatus = "waiting" | "playing" | "paused" | "finished";
 export interface RoomState {
   type: "room";
   status: RoomStatus;
+  public?: boolean;
   connected: boolean[];
   ready: boolean[];
   match: string;

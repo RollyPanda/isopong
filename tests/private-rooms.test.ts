@@ -207,3 +207,79 @@ test("a valid token reclaims a half-open seat and isolates the replaced socket",
   replacement.disconnect();
   assert.equal(b.last("room").winner, 1);
 });
+
+test("public queue pairs two humans, requires both ready, and keeps private invitations separate", () => {
+  const { socket, code } = table();
+  const a = socket(),
+    b = socket(),
+    c = socket();
+  a.send("matchmake");
+  const queued = a.last("seat");
+  assert.notEqual(queued.code, code);
+  assert.equal(a.last("room").public, true);
+  assert.deepEqual(a.last("room").connected, [true, false]);
+  b.send("matchmake");
+  assert.equal(b.last("seat").code, queued.code);
+  assert.equal(b.last("seat").side, 1);
+  a.send("ready");
+  assert.equal(a.last("room").status, "waiting");
+  b.send("ready");
+  assert.equal(a.last("room").status, "playing");
+  c.send("matchmake");
+  assert.notEqual(c.last("seat").code, queued.code);
+});
+test("queue cancellation, expiry and pre-match disconnect cannot leave ghost opponents", () => {
+  const { socket, tick } = table();
+  const a = socket(),
+    b = socket();
+  a.send("matchmake");
+  const code = a.last("seat").code;
+  a.send("cancel");
+  assert.ok(a.last("closed"));
+  b.send("matchmake");
+  assert.notEqual(b.last("seat").code, code);
+  b.disconnect();
+  const c = socket();
+  c.send("matchmake");
+  assert.deepEqual(c.last("room").connected, [true, false]);
+  tick(120010);
+  assert.match(c.last("closed").reason, /Search ended/);
+  const d = socket();
+  d.send("matchmake");
+  assert.notEqual(d.last("seat").code, c.last("seat").code);
+});
+test("public seats retain authenticated reconnect and cannot be stolen via an invite", () => {
+  const { socket } = table();
+  const a = socket(),
+    b = socket(),
+    intruder = socket(),
+    replacement = socket();
+  a.send("matchmake");
+  b.send("matchmake");
+  const seat = a.last("seat");
+  intruder.send("join", { code: seat.code });
+  assert.match(intruder.last("error").reason, /Find an opponent/);
+  replacement.send("resume", { code: seat.code, token: seat.token });
+  assert.equal(replacement.last("seat").side, 0);
+  assert.ok(!b.last("closed"));
+  replacement.send("ready");
+  b.send("ready");
+  assert.equal(b.last("room").status, "playing");
+});
+
+test("leaving before a public match clears readiness before a replacement joins", () => {
+  const { socket } = table();
+  const a = socket(),
+    b = socket(),
+    c = socket();
+  a.send("matchmake");
+  b.send("matchmake");
+  a.send("ready");
+  b.send("leave");
+  assert.deepEqual(a.last("room").ready, [false, false]);
+  c.send("matchmake");
+  c.send("ready");
+  assert.equal(c.last("room").status, "waiting");
+  a.send("ready");
+  assert.equal(c.last("room").status, "playing");
+});

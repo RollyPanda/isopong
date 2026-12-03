@@ -1,0 +1,93 @@
+.rally-coach {
+  position: absolute;
+  left: 18px;
+  top: 92px;
+  width: min(270px, calc(100vw - 36px));
+  padding: 14px 16px;
+  background: #061426ed;
+  color: #e4eef6;
+  border-radius: 10px;
+  pointer-events: auto;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rally-coach p {
+  margin: 6px 0 10px;
+  color: #c0d3e2;
+}
+.rally-coach button {
+  border: 0;
+  background: transparent;
+  color: #bce8ff;
+  padding: 3px 0;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rally-coach .coach-play {
+  margin-left: 14px;
+}
+.session-result {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(540px, calc(100vw - 32px));
+  padding: 28px;
+  background: #08182bf5;
+  color: #e9f1f8;
+  box-shadow: 0 16px 48px #0006;
+  border-radius: 14px;
+  pointer-events: auto;
+  text-align: center;
+}
+.session-result h2 {
+  margin: 0 0 12px;
+  font-size: 28px;
+}
+.session-result p {
+  margin: 8px 0;
+  color: #c0d3e2;
+  line-height: 1.5;
+}
+.session-result > div {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.session-result button,
+.session-result a {
+  padding: 10px 13px;
+  background: #162d45;
+  border: 1px solid #425c76;
+  border-radius: 6px;
+  color: #e9f1f8;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.session-result .result-rematch {
+  background: #cde8f6;
+  color: #0b2034;
+  border-color: transparent;
+}
+.session-result small {
+  display: block;
+  margin-top: 12px;
+}
+.hud[data-phase="match"] .point-callout,
+.hud[data-phase="match"] .entry {
+  display: none;
+}
+@media (max-width: 700px) {
+  .rally-coach {
+    top: 80px;
+    width: 210px;
+    font-size: 12px;
+    padding: 10px;
+  }
+}

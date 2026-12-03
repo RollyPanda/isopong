@@ -1,3 +1,13 @@
+import { parseInvite } from "./invite";
+import {
+  contactTotals,
+  loadProgress,
+  saveProgress,
+  recordBest,
+  recordResult,
+  resultText,
+  type Result,
+} from "../player/progress";
 import "./party.css";
 import { ConnectionHealth, NETWORK } from "./network";
 import { GameAudio } from "../game/audio";
@@ -17,21 +27,21 @@ import {
 } from "./protocol";
 import type { createCourt } from "./view";
 
-document.title = "Private table · IsoPong";
+document.title = "Online play · IsoPong";
 const app = document.querySelector<HTMLElement>("#app")!;
 app.innerHTML = `<main class="party"><div id="court" hidden></div>
-<header><a href="/" class="wordmark">ISOPONG</a><span>Private table</span><small id="connection" role="status">Not connected</small><a href="/" id="lobby">Lobby ↗</a></header>
+<header><a href="/" class="wordmark">ISOPONG</a><span>Online table</span><small id="connection" role="status">Not connected</small><a href="/" id="lobby">Lobby ↗</a></header>
 <section id="room-panel"><div class="table-art" aria-hidden="true"><i></i><b></b></div>
-<h1 id="title">Play a friend.</h1><p id="detail">Share a table for a best-of-three match. First to 11, win by two.</p>
-<div id="entry"><button class="gold" id="create">Challenge a friend</button><form id="join"><label for="code">Party code</label><div><input id="code" maxlength="6" placeholder="6-character code" autocomplete="off" autocapitalize="characters" required><button>Join</button></div></form></div>
-<div id="invitation" hidden><div class="code-row"><strong id="room-code"></strong><button id="copy">Copy invite link</button><button id="share" hidden>Share</button></div><div class="seats"><span id="seat0"></span><span id="seat1"></span></div></div>
-<div id="preferences"><label>Camera <select id="camera"><option value="2d">2D court</option><option value="3d">3D first person</option></select></label><button id="sound" type="button"></button></div>
-<details id="customize"><summary>Controls & target</summary><p>Shared with solo play. Private matches use Option A timing; Focus and solo-only shortcuts are unavailable.</p>
+<h1 id="title">Play a friend.</h1><p id="detail">Find an opponent or invite a friend. Best of three; first to 11, win by two.</p>
+<div id="entry"><button class="gold" id="quick">Find an opponent</button><button id="create">Challenge a friend</button><form id="join"><label for="code">Party code or invite link</label><div><input id="code" maxlength="300" placeholder="Paste a code or invite link" autocomplete="off" autocapitalize="characters" required><button>Join</button></div></form></div>
+<div id="invitation" hidden><div class="code-row"><strong id="room-code"></strong><button id="copy">Copy invite link</button><button id="share" hidden>Share</button></div><label class="invite-url-label" for="invite-url">Your invite link</label><input id="invite-url" readonly aria-label="Your invite link"><p class="invite-help">Send this link to one friend. Keep this tab open while they join.</p><div class="seats"><span id="seat0"></span><span id="seat1"></span></div></div>
+<p id="queue-status" role="status" hidden></p><div id="preferences"><label>Camera <select id="camera"><option value="2d">2D court</option><option value="3d">3D first person</option></select></label><button id="sound" type="button"></button></div>
+<details id="customize"><summary>Controls & target</summary><p>Shared with solo play. Online matches use Option A timing; Focus and solo-only shortcuts are unavailable.</p>
 <label for="target-icon">Target icon</label><select id="target-icon"><option value="crosshair">Small crosshair</option><option value="dot">Minimal dot</option><option value="diamond">Diamond</option><option value="ring">Open ring</option></select>
 <label for="target-size">Target size <output id="target-size-value">100%</output></label><input id="target-size" type="range" min="50" max="200" step="5" value="100">
 <div id="keybinds"></div></details>
 <div id="actions"><button id="leave" hidden>Leave table</button><button id="new-table" hidden>New table</button><button id="ready" hidden class="gold">Ready to play</button><button id="cancel" hidden>Cancel invitation</button><button id="retry" hidden>Reconnect</button></div>
-<p id="notice" role="status"></p></section>
+<section id="friend-result" hidden aria-label="Match summary"><h2>Match summary</h2><p id="friend-stats"></p><button id="share-result" type="button">Share result</button><a href="/profile">Your progress</a></section><p id="notice" role="status"></p><a class="solo-fallback" href="/play/2d?difficulty=beginner">Play the CPU instead</a></section>
 <div id="match-hud" hidden><div class="score"><span>You <b id="mine">0</b></span><small><span id="games">Games 0–0</span><span id="rally-count"></span></small><span><b id="theirs">0</b> Opponent</span></div>
 <div class="bottom"><strong id="prompt"></strong><small id="spin"></small><div id="shots"></div></div>
 <div id="online-target" aria-hidden="true"><svg viewBox="0 0 140 140" fill="none"><g class="timing-ring"><circle class="outline" cx="70" cy="70" r="50"/><circle class="track" cx="70" cy="70" r="50"/><path class="green"/><path class="marker" d="M113 70h16"/></g><path class="icon crosshair" d="M60 70h7m6 0h7M70 60v7m0 6v7"/><circle class="icon dot" cx="70" cy="70" r="3"/><path class="icon diamond" d="M70 61l9 9-9 9-9-9z"/><circle class="icon ring" cx="70" cy="70" r="7"/></svg></div>
@@ -147,6 +157,26 @@ let yaw = 0,
   feedback = "",
   feedbackUntil = 0;
 let retryTimer = 0;
+let matchReturns = 0,
+  matchPerfect = 0,
+  matchBest = 0;
+let latestResult: Result | null = null;
+const inviteInput = el<HTMLInputElement>("invite-url");
+inviteInput.onclick = () => inviteInput.select();
+el("share-result").onclick = async () => {
+  if (!latestResult) return;
+  try {
+    const text = resultText(latestResult);
+    if (navigator.share)
+      await navigator.share({ title: "IsoPong result", text });
+    else {
+      await navigator.clipboard.writeText(text);
+      notify("Result copied.");
+    }
+  } catch {
+    notify("Sharing unavailable. Your result is saved in Progress.");
+  }
+};
 const serverNow = () => performance.now() + offset;
 function send(data: Record<string, unknown>) {
   if (socket?.readyState === WebSocket.OPEN)
@@ -196,16 +226,29 @@ function update() {
   hidden("match-hud", !running);
   hidden("court", !running);
   hidden("entry", !!room || busy);
-  hidden("invitation", !room || inPlay === true);
+  const searching =
+    !!room?.public && room.status === "waiting" && !room.connected[1];
+  hidden("invitation", !room || inPlay === true || room.public === true);
   hidden("share", typeof navigator.share !== "function");
-  hidden("ready", !room || room.status === "paused" || busy);
+  hidden("queue-status", !room?.public || inPlay);
+  if (room?.public)
+    text(
+      "queue-status",
+      room.connected[1]
+        ? `You: ${room.ready[seat] ? "ready" : "not ready"} · Opponent: ${room.ready[1 - seat] ? "ready" : "not ready"}`
+        : "No opponent yet. You can cancel at any time.",
+    );
+  hidden("ready", !room || room.status === "paused" || busy || searching);
   hidden("cancel", !room || room.status !== "waiting" || busy);
   hidden("leave", !room || room.status === "waiting" || busy);
   hidden("new-table", room?.status !== "finished" || busy);
   hidden("retry", !code || !token() || !terminal || busy);
   el<HTMLButtonElement>("ready").disabled =
-    !inPlay && (room?.ready[seat] ?? false);
+    !inPlay &&
+    ((room?.ready[seat] ?? false) ||
+      (!!room?.public && !room.connected.every(Boolean)));
   el<HTMLButtonElement>("create").disabled = busy;
+  el<HTMLButtonElement>("quick").disabled = busy;
   text(
     "title",
     busy
@@ -224,16 +267,22 @@ function update() {
                 : room.winner === seat
                   ? "You won."
                   : "Opponent won."
-              : "Your private table",
+              : searching
+                ? "Finding an opponent…"
+                : room.public
+                  ? "Opponent found."
+                  : "Your private table",
   );
   text(
     "detail",
     !room
-      ? "Share a table for a best-of-three match. First to 11, win by two."
+      ? "Find an opponent or invite a friend. Best of three; first to 11, win by two."
       : inPlay
         ? "The match continues while options are open."
         : room.status === "waiting"
-          ? "Both players choose Ready to begin."
+          ? searching
+            ? "Waiting for another player. Search lasts up to two minutes. Keep this tab open, or cancel and play the CPU."
+            : "Both players choose Ready to begin."
           : room.status === "paused"
             ? "The seat is reserved for 30 seconds. The interrupted point will be replayed."
             : room.reason +
@@ -242,6 +291,31 @@ function update() {
                 : ""),
   );
   text("room-code", code);
+  inviteInput.value = code ? inviteUrl() : "";
+  hidden(
+    "friend-result",
+    room?.status !== "finished" || room.winner === null || !frame,
+  );
+  if (room?.status === "finished" && room.winner !== null && frame) {
+    latestResult = {
+      id: (room.public ? "online:" : "friend:") + room.match,
+      at: Date.now(),
+      mode: room.public ? "online" : "friend",
+      opponent: room.public ? "Online opponent" : "Friend",
+      won: room.winner === seat,
+      games: [frame.games[seat], frame.games[1 - seat]],
+      bestRally: matchBest,
+      returns: matchReturns,
+      perfect: matchPerfect,
+    };
+    const progress = loadProgress();
+    if (!progress.history.some((r) => r.id === latestResult!.id))
+      saveProgress(recordResult(progress, latestResult));
+    text(
+      "friend-stats",
+      `${matchBest} best rally · ${matchReturns} returns · ${matchPerfect} perfect contacts. Saved on this device.`,
+    );
+  }
   text(
     "ready",
     inPlay
@@ -252,7 +326,15 @@ function update() {
           ? "Rematch"
           : "Ready to play",
   );
-  text("cancel", seat === 0 ? "Cancel invitation" : "Leave table");
+  text("new-table", room?.public ? "Find another opponent" : "New table");
+  text(
+    "cancel",
+    searching
+      ? "Cancel search"
+      : seat === 0 && !room?.public
+        ? "Cancel invitation"
+        : "Leave table",
+  );
   if (room)
     for (const i of [0, 1])
       text(
@@ -318,10 +400,12 @@ el("leave").onclick = () => {
 };
 el("new-table").onclick = () => {
   send({ type: "leave" });
-  exitTable("/party?create=1");
+  exitTable(room?.public ? "/party?quick=1" : "/party?create=1");
 };
 function resetMatch() {
   renderer?.reset();
+  matchReturns = matchPerfect = matchBest = 0;
+  latestResult = null;
   lastFrameAt = 0;
   frame = null;
   lastEvent = 0;
@@ -343,13 +427,13 @@ async function locate() {
     method: "POST",
     signal: AbortSignal.timeout(20000),
   });
-  if (!res.ok) throw new Error("Private tables are unavailable. Try again.");
+  if (!res.ok) throw new Error("Online tables are unavailable. Try again.");
   const { url } = await res.json();
   if (typeof url !== "string" || !/^wss:\/\//.test(url))
     throw new Error("Invalid private court endpoint");
   return url;
 }
-async function connect(intent: "create" | "join" | "resume") {
+async function connect(intent: "create" | "join" | "resume" | "matchmake") {
   health.receive(performance.now());
   health.rtt = null;
   health.jitter = 0;
@@ -388,7 +472,7 @@ async function connect(intent: "create" | "join" | "resume") {
       } else {
         terminal = true;
         room = null;
-        notify("Private table unavailable. Reconnect or return to the lobby.");
+        notify("Online table unavailable. Reconnect or return to the lobby.");
         update();
       }
     };
@@ -513,6 +597,14 @@ async function connect(intent: "create" | "join" | "resume") {
             };
           });
         audio.playEvents(local);
+        const best = Math.max(matchBest, frame.count);
+        if (best > matchBest) {
+          matchBest = best;
+          saveProgress(recordBest(loadProgress(), matchBest));
+        }
+        const contacts = contactTotals(local);
+        matchReturns += contacts.returns;
+        matchPerfect += contacts.perfect;
         for (const e of local) {
           renderer?.hit(e);
           if (e.side === 0 && (e.kind === "whiff" || e.kind === "paddle")) {
@@ -548,19 +640,20 @@ async function connect(intent: "create" | "join" | "resume") {
     } else {
       terminal = true;
       room = null;
-      notify("Private tables are unavailable. Try again.");
+      notify("Online tables are unavailable. Try again.");
     }
     update();
   }
 }
 el("retry").onclick = () => void connect(token() ? "resume" : "join");
 el("create").onclick = () => void connect("create");
+el("quick").onclick = () => void connect("matchmake");
 el("join").onsubmit = (e) => {
   e.preventDefault();
-  code = codeInput.value.trim().toUpperCase();
-  if (!/^[A-Z2-9]{6}$/.test(code)) {
+  code = parseInvite(codeInput.value, location.origin) ?? "";
+  if (!code) {
     code = "";
-    notify("Enter the six characters from your invitation.");
+    notify("Paste a six-character code or an invite link from this site.");
     return;
   }
   void connect("join");
@@ -805,5 +898,7 @@ function draw() {
 update();
 requestAnimationFrame(draw);
 if (code) void connect(token() ? "resume" : "join");
+else if (new URLSearchParams(location.search).has("quick"))
+  void connect("matchmake");
 else if (new URLSearchParams(location.search).has("create"))
   void connect("create");

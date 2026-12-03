@@ -25,6 +25,7 @@ type Room = {
   code: string;
   seats: [Seat | null, Seat | null];
   status: RoomStatus;
+  public: boolean;
   duel: Duel;
   winner: Side | null;
   reason: string;
@@ -59,6 +60,7 @@ export class Rooms {
     return {
       type: "room",
       status: r.status,
+      public: r.public,
       connected: r.seats.map((s) => !!s?.socket),
       ready: r.seats.map((s) => !!s?.ready),
       deadline: r.deadline,
@@ -114,6 +116,13 @@ export class Rooms {
     if (s.socket !== ws) return;
     s.socket = null;
     s.ready = false;
+    if (r.public && r.status === "waiting") {
+      this.remove(
+        r,
+        "Your opponent left before the match. Find another opponent.",
+      );
+      return;
+    }
     if (r.status === "playing") {
       if (s.interrupted) {
         this.finish(r, (1 - side) as Side, "Second disconnect");
@@ -145,13 +154,23 @@ export class Rooms {
       return;
     }
     if (!place) {
-      if (!["create", "join", "resume"].includes(String(msg.type)))
+      if (!["create", "join", "resume", "matchmake"].includes(String(msg.type)))
         return error("Join a table first.");
-      let r = this.rooms.get(String(msg.code));
+      let r =
+        msg.type === "matchmake"
+          ? [...this.rooms.values()].find(
+              (candidate) =>
+                candidate.public &&
+                candidate.status === "waiting" &&
+                !candidate.seats[1] &&
+                candidate.seats[0]?.socket?.readyState === WebSocket.OPEN &&
+                now < candidate.expires,
+            )
+          : this.rooms.get(String(msg.code));
       let side: Side = 1;
-      if (msg.type === "create") {
+      if (msg.type === "create" || (msg.type === "matchmake" && !r)) {
         if (this.rooms.size >= 64)
-          return error("All private tables are busy. Try again shortly.");
+          return error("All tables are busy. Try again shortly.");
         let code = "";
         do {
           code = Array.from(
@@ -163,6 +182,7 @@ export class Rooms {
           code,
           seats: [null, null],
           status: "waiting",
+          public: msg.type === "matchmake",
           duel: new Duel(randomUUID()),
           last: now,
           debt: 0,
@@ -171,7 +191,7 @@ export class Rooms {
           reason: "",
           deadline: null,
           missing: null,
-          expires: now + LIFE,
+          expires: now + (msg.type === "matchmake" ? 120000 : LIFE),
           maxTickMs: 0,
         };
         this.rooms.set(code, r);
@@ -191,7 +211,10 @@ export class Rooms {
           // A valid seat token can reclaim a half-open connection immediately.
           // Detach the old socket first, so it can never submit duplicate inputs
           // or disconnect the replacement. Normal interruption limits still apply.
-          this.disconnect(previous);
+          if (r.public && r.status === "waiting") {
+            this.places.delete(previous);
+            r.seats[side]!.socket = null;
+          } else this.disconnect(previous);
           send(previous, {
             type: "closed",
             reason: "This seat reconnected in another tab.",
@@ -200,7 +223,9 @@ export class Rooms {
         }
         if (r.status === "paused" && now >= (r.deadline ?? Infinity))
           this.finish(r, (1 - side) as Side, "Reconnect time expired");
-      } else if (r.seats[1] || r.status !== "waiting")
+      } else if (msg.type === "join" && r.public)
+        return error("Use Find an opponent to join the public queue.");
+      else if (r.seats[1] || r.status !== "waiting")
         return error("This table already has two players.");
       const seat = r.seats[side] ?? {
         token: randomBytes(24).toString("base64url"),
@@ -236,6 +261,10 @@ export class Rooms {
     if (msg.type === "leave") {
       if (r.status === "waiting" && side === 1) {
         r.seats[1] = null;
+        if (r.public) {
+          r.seats[0]!.ready = false;
+          r.expires = now + 120000;
+        }
         this.places.delete(ws);
         this.announce(r);
         return;
@@ -284,7 +313,12 @@ export class Rooms {
       }
       if (r.status !== "playing") {
         if (r.status !== "paused" && now >= r.expires)
-          this.remove(r, "Invitation expired.");
+          this.remove(
+            r,
+            r.public
+              ? "Search ended. Find another opponent or play the CPU."
+              : "Invitation expired.",
+          );
         continue;
       }
       r.debt += Math.min(0.15, (now - r.last) / 1000);
