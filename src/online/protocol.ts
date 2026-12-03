@@ -1,7 +1,7 @@
 import type { MatchEvent, Phase, Side } from "../game/match.ts";
 import type { ShotRecipe } from "../game/balance.ts";
 import type { V3 } from "../game/ball-physics.ts";
-export const VERSION = 1;
+export const VERSION = 2;
 export const INPUT_LEAD = 0.105;
 export const FORECAST_HZ = 60;
 export const recipes = [
@@ -67,6 +67,7 @@ export interface Snapshot {
   ball: V3;
   future: V3[];
   contactAt: number | null;
+  timing: { good: number; reachable: boolean };
   lastHitter: Side;
   reason: string;
   events: (MatchEvent & { id: number; at: number })[];

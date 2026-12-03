@@ -5,7 +5,7 @@ export interface GameState {
   view: "court" | "firstPerson";
   timingUIStyle: TimingUIStyle;
   curvedMeterPlacement: "direct" | "side";
-  idleReticleStyle: "crosshair" | "dot";
+  idleReticleStyle: "crosshair" | "dot" | "diamond" | "ring";
   reticleOpacity: number;
   reticleOffsetX: number;
   reticleOffsetY: number;
@@ -32,7 +32,7 @@ export interface GameState {
 export const state: GameState = {
   mode: "preview",
   view: "firstPerson",
-  timingUIStyle: "curved",
+  timingUIStyle: "integrated",
   curvedMeterPlacement: "side",
   idleReticleStyle: "crosshair",
   reticleOpacity: TARGET_TIMING_CONFIG.opacity,

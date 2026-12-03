@@ -35,6 +35,7 @@ export function createCourt(container: HTMLElement) {
     new THREE.MeshBasicMaterial({ color: 0xa9eedf, side: THREE.DoubleSide }),
   );
   aim.rotation.x = -Math.PI / 2;
+  aim.visible = false;
   scene.add(aim);
   const bounce = new THREE.Mesh(),
     path = new THREE.Line();
@@ -183,6 +184,12 @@ export function createCourt(container: HTMLElement) {
           realTime: t,
         });
       else renderer?.render(scene, camera);
+      tmp.copy(aim.position).project(flat ? court.camera : camera);
+      return {
+        x: ((tmp.x + 1) * innerWidth) / 2,
+        y: ((1 - tmp.y) * innerHeight) / 2,
+        visible: tmp.z >= -1 && tmp.z <= 1,
+      };
     },
   };
 }

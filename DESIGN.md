@@ -418,3 +418,9 @@ Fixed-length IK (0.325m upper arm, 0.30m forearm), bounded lean and shared physi
 - Don't add bloom to imitate the ghost shader’s luminous contours.
 - Don't present narrow-screen reflow as a complete touch-control experience.
 - Don't promote surface composition or product capabilities into universal visual rules; keep those in their dedicated briefs.
+
+## Controls and private-table target updates
+
+Default keys are Space/E/Q/C/B/X for topspin/smash/chop/drop/block/lob, Z Focus and M sound. Preserve custom assignments through stock-profile migration. Target icon selection (crosshair, dot, diamond, open ring) applies independently of the timing mode. New solo sessions use Option A; saved explicit display preferences remain valid.
+
+Private-table Controls & target uses the existing olive/gold lobby surfaces, native selects and sliders, visible focus outlines and the shared conflict-swapping key editor. The on-court Option A ring stays at the projected aim point in either camera, reads the server contact tolerance and keeps gold charge fill on the shot buttons. It does not alter timing or physics.

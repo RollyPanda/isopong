@@ -185,6 +185,7 @@ export class Duel {
       m.phase === "rally"
         ? m.releaseIn(this.players[receiver].frame, 0, receiver)
         : null;
+    const assessment = m.assessment(receiver, this.players[receiver].frame);
     const future = [{ ...m.position }];
     if (m.phase === "rally" || m.phase === "toss") {
       const f = {
@@ -229,6 +230,10 @@ export class Duel {
       ball: { ...m.position },
       future,
       contactAt: cue === null ? null : m.time + cue,
+      timing: {
+        good: assessment.goodTolerance,
+        reachable: assessment.canPrepare,
+      },
       lastHitter: m.lastHitter,
       reason: m.pointText,
       events: this.events.splice(0),

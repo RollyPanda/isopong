@@ -73,3 +73,15 @@ test("both seats get mirrored diagonal returns, identical release grades and con
       }
   }
 });
+
+test("far-side human contact preview honors their selected shot and sends its real window", () => {
+  const duel = new Duel("preview");
+  duel.players[1].stroke.recipe = "block";
+  duel.step();
+  const assessment = duel.match.assessment(1, duel.players[1].frame);
+  assert.equal(assessment.selected, "block");
+  duel.match.lastHitter = 0;
+  const frame = duel.frame(1000);
+  assert.equal(frame.timing.good, assessment.goodTolerance);
+  assert.equal(frame.timing.reachable, assessment.canPrepare);
+});

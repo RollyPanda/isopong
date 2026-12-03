@@ -810,7 +810,7 @@ export class Match {
   ): ContactAssessment {
     const selected =
       shot?.recipe ??
-      (side === 0 ? player.selected : this.aiStroke?.recipe) ??
+      (side === 0 || this.farHuman ? player.selected : this.aiStroke?.recipe) ??
       "topspin";
     const required = this.isServe
       ? 2 - this.serveStage

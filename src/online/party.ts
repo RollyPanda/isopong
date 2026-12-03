@@ -1,6 +1,8 @@
 import "./party.css";
 import { GameAudio } from "../game/audio";
 import { loadBindings, keyName } from "../player/bindings";
+import { createKeybindMenu } from "../ui/keybind-menu";
+import { ringArc, targetTimingGeometry } from "../ui/target-timing-model";
 import { readSpin } from "../game/directional-spin";
 import { SHOT_TUNING, type ShotRecipe } from "../game/balance";
 import type { Side } from "../game/match";
@@ -23,10 +25,15 @@ app.innerHTML = `<main class="party"><div id="court" hidden></div>
 <div id="entry"><button class="gold" id="create">Challenge a friend</button><form id="join"><label for="code">Party code</label><div><input id="code" maxlength="6" placeholder="6-character code" autocomplete="off" autocapitalize="characters" required><button>Join</button></div></form></div>
 <div id="invitation" hidden><div class="code-row"><strong id="room-code"></strong><button id="copy">Copy invite link</button><button id="share" hidden>Share</button></div><div class="seats"><span id="seat0"></span><span id="seat1"></span></div></div>
 <div id="preferences"><label>Camera <select id="camera"><option value="2d">2D court</option><option value="3d">3D first person</option></select></label><button id="sound" type="button"></button></div>
+<details id="customize"><summary>Controls & target</summary><p>Shared with solo play. Private matches use Option A timing; Focus and solo-only shortcuts are unavailable.</p>
+<label for="target-icon">Target icon</label><select id="target-icon"><option value="crosshair">Small crosshair</option><option value="dot">Minimal dot</option><option value="diamond">Diamond</option><option value="ring">Open ring</option></select>
+<label for="target-size">Target size <output id="target-size-value">100%</output></label><input id="target-size" type="range" min="50" max="200" step="5" value="100">
+<div id="keybinds"></div></details>
 <div id="actions"><button id="ready" hidden class="gold">Ready to play</button><button id="cancel" hidden>Cancel invitation</button><button id="retry" hidden>Reconnect</button></div>
 <p id="notice" role="status"></p></section>
 <div id="match-hud" hidden><div class="score"><span>You <b id="mine">0</b></span><small id="games">Games 0–0</small><span><b id="theirs">0</b> Opponent</span></div>
-<div class="bottom"><strong id="prompt"></strong><div id="meter" hidden><i></i><b></b></div><small id="spin"></small><div id="shots"></div></div>
+<div class="bottom"><strong id="prompt"></strong><small id="spin"></small><div id="shots"></div></div>
+<div id="online-target" aria-hidden="true"><svg viewBox="0 0 140 140" fill="none"><g class="timing-ring"><circle class="outline" cx="70" cy="70" r="50"/><circle class="track" cx="70" cy="70" r="50"/><path class="green"/><path class="marker" d="M113 70h16"/></g><path class="icon crosshair" d="M60 70h7m6 0h7M70 60v7m0 6v7"/><circle class="icon dot" cx="70" cy="70" r="3"/><path class="icon diamond" d="M70 61l9 9-9 9-9-9z"/><circle class="icon ring" cx="70" cy="70" r="7"/></svg></div>
 <button id="options">Options</button></div></main>`;
 const el = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
@@ -57,6 +64,45 @@ el("sound").onclick = () => {
   audio.unlock();
   soundLabel();
 };
+const targetIcon = el<HTMLSelectElement>("target-icon"),
+  targetSize = el<HTMLInputElement>("target-size");
+let targetScale = 1;
+try {
+  const preferences = JSON.parse(
+    localStorage.getItem("rally.settings.v1") ?? "{}",
+  );
+  if (
+    ["crosshair", "dot", "diamond", "ring"].includes(
+      preferences["idle-reticle-style"],
+    )
+  )
+    targetIcon.value = preferences["idle-reticle-style"];
+  const size = Number(preferences["timing-indicator-size"]);
+  if (Number.isFinite(size) && size >= 50 && size <= 200)
+    targetSize.value = String(size);
+} catch {}
+function updateTarget(save = false) {
+  targetScale = Number(targetSize.value) / 100;
+  text("target-size-value", targetSize.value + "%");
+  if (save)
+    try {
+      const previous = JSON.parse(
+        localStorage.getItem("rally.settings.v1") ?? "{}",
+      );
+      localStorage.setItem(
+        "rally.settings.v1",
+        JSON.stringify({
+          ...previous,
+          "idle-reticle-style": targetIcon.value,
+          "timing-indicator-size": targetSize.value,
+        }),
+      );
+    } catch {}
+}
+targetIcon.onchange = () => updateTarget(true);
+targetSize.oninput = () => updateTarget();
+targetSize.onchange = () => updateTarget(true);
+updateTarget();
 const shots = el("shots");
 for (const recipe of recipes) {
   const button = document.createElement("button");
@@ -64,12 +110,19 @@ for (const recipe of recipes) {
   button.innerHTML = `<kbd>${keyName(binds[recipe])}</kbd> ${recipe}`;
   shots.append(button);
 }
+createKeybindMenu(el("keybinds"), binds, () => {
+  for (const button of shots.querySelectorAll<HTMLButtonElement>(
+    "[data-recipe]",
+  ))
+    button.querySelector("kbd")!.textContent = keyName(
+      binds[button.dataset.recipe as ShotRecipe],
+    );
+});
 let code = location.pathname.split("/")[2]?.toUpperCase() ?? "",
   seat: Side = 0;
 let socket: WebSocket | null = null,
   room: RoomState | null = null,
   frame: Snapshot | null = null,
-  endpoint = "",
   generation = 0;
 let running = false,
   terminal = false,
@@ -139,12 +192,12 @@ function update() {
   hidden("room-panel", running);
   hidden("match-hud", !running);
   hidden("court", !running);
-  hidden("entry", !!room || busy || !!code);
+  hidden("entry", !!room || busy);
   hidden("invitation", !room || inPlay === true);
   hidden("share", typeof navigator.share !== "function");
   hidden("ready", !room || room.status === "paused" || busy);
   hidden("cancel", !room || room.status !== "waiting" || busy);
-  hidden("retry", !code || !terminal || busy);
+  hidden("retry", !code || !token() || !terminal || busy);
   el<HTMLButtonElement>("ready").disabled =
     !inPlay && (room?.ready[seat] ?? false);
   el<HTMLButtonElement>("create").disabled = busy;
@@ -273,10 +326,13 @@ async function locate() {
     return import.meta.env.VITE_PARTY_SERVER as string;
   const res = await fetch("/api/party", {
     method: "POST",
-    signal: AbortSignal.timeout(55000),
+    signal: AbortSignal.timeout(20000),
   });
   if (!res.ok) throw new Error("Private tables are unavailable. Try again.");
-  return (await res.json()).url as string;
+  const { url } = await res.json();
+  if (typeof url !== "string" || !/^wss:\/\//.test(url))
+    throw new Error("Invalid private court endpoint");
+  return url;
 }
 async function connect(intent: "create" | "join" | "resume") {
   busy = true;
@@ -285,11 +341,19 @@ async function connect(intent: "create" | "join" | "resume") {
   update();
   const mine = ++generation;
   let syncTimer = 0;
+  let handshakeTimer = 0;
   try {
-    endpoint = await locate();
+    const endpoint = await locate();
     if (mine !== generation) return;
     const ws = (socket = new WebSocket(endpoint));
+    // Cover both socket establishment and the seat acknowledgement. A lost
+    // endpoint must never leave the invitation stuck on Connecting forever.
+    handshakeTimer = window.setTimeout(() => ws.close(), 10000);
     ws.onopen = () => {
+      if (mine !== generation) {
+        ws.close();
+        return;
+      }
       synced = false;
       bestRTT = Infinity;
       send({ type: "sync", client: performance.now() });
@@ -301,7 +365,14 @@ async function connect(intent: "create" | "join" | "resume") {
     };
     ws.onmessage = (e) => {
       if (mine !== generation) return;
-      const msg = JSON.parse(e.data);
+      let msg;
+      try {
+        msg = JSON.parse(e.data);
+      } catch {
+        ws.close(1007, "Invalid response");
+        return;
+      }
+      if (!msg || typeof msg !== "object") return;
       if (msg.type === "sync") {
         const rtt = performance.now() - msg.client;
         if (!synced || rtt <= bestRTT + 5) {
@@ -318,7 +389,7 @@ async function connect(intent: "create" | "join" | "resume") {
         resetMatch();
         remember(null);
         notify(msg.reason);
-        if (msg.type === "closed" || intent === "resume") {
+        if (msg.type === "closed" || intent === "resume" || intent === "join") {
           code = "";
           history.replaceState(null, "", "/party");
         }
@@ -327,6 +398,7 @@ async function connect(intent: "create" | "join" | "resume") {
         return;
       }
       if (msg.type === "seat") {
+        clearTimeout(handshakeTimer);
         seat = msg.side;
         code = msg.code;
         remember(msg.token);
@@ -390,6 +462,7 @@ async function connect(intent: "create" | "join" | "resume") {
     };
     ws.onclose = () => {
       clearInterval(syncTimer);
+      clearTimeout(handshakeTimer);
       if (mine !== generation || terminal) return;
       running = false;
       busy = false;
@@ -413,9 +486,18 @@ async function connect(intent: "create" | "join" | "resume") {
   } catch {
     if (mine !== generation) return;
     busy = false;
-    terminal = true;
-    room = null;
-    notify("Private tables are unavailable. Try again.");
+    if (intent === "resume" && token() && retries < 14) {
+      busy = true;
+      notify("Reconnecting to your table…");
+      retryTimer = window.setTimeout(
+        () => void connect("resume"),
+        Math.min(2300, 350 + retries++ * 220),
+      );
+    } else {
+      terminal = true;
+      room = null;
+      notify("Private tables are unavailable. Try again.");
+    }
     update();
   }
 }
@@ -480,7 +562,7 @@ addEventListener("keydown", (e) => {
     press(recipe);
     return;
   }
-  if (e.code === "Escape") {
+  if (e.code === "Escape" || e.code === binds.settings) {
     el("options").click();
     return;
   }
@@ -520,7 +602,11 @@ main.oncontextmenu = (e) => {
 main.addEventListener("pointerdown", (e) => {
   const target = e.target as HTMLElement,
     button = target.closest<HTMLButtonElement>("[data-recipe]");
-  if (!running || (!button && target.closest("header,button,select"))) return;
+  if (
+    !running ||
+    (!button && target.closest("header,button,select,input,details"))
+  )
+    return;
   e.preventDefault();
   target.setPointerCapture(e.pointerId);
   press(
@@ -540,7 +626,7 @@ function draw() {
     );
     const spin = readSpin(keys, binds),
       charge = held ? Math.min(1, (performance.now() - began) / 700) : 0;
-    renderer?.draw(
+    const target = renderer?.draw(
       frame,
       seat,
       advance,
@@ -564,13 +650,41 @@ function draw() {
       frame.phase === "rally" &&
       frame.lastHitter !== seat &&
       remaining !== null;
-    hidden("meter", !incoming);
-    if (incoming) {
-      const meter = el("meter");
-      meter.style.setProperty(
-        "--cursor",
-        Math.max(0, Math.min(100, 75 - remaining! * 160)) + "%",
+    for (const button of shots.querySelectorAll<HTMLButtonElement>(
+      "[data-recipe]",
+    )) {
+      const active = button.dataset.recipe === (held ?? lastShot);
+      button.classList.toggle("selected", active);
+      button.style.setProperty("--charge", active ? charge * 100 + "%" : "0%");
+    }
+    const reticle = el("online-target");
+    reticle.hidden =
+      !target?.visible || !["ready", "rally", "toss"].includes(frame.phase);
+    if (target) {
+      reticle.style.left = target.x + "px";
+      reticle.style.top = target.y + "px";
+      reticle.style.width =
+        120 * targetScale * Math.max(0.7, Math.min(1.3, innerHeight / 1080)) +
+        "px";
+      reticle.dataset.icon = targetIcon.value;
+      const geometry = targetTimingGeometry(
+        remaining ?? 0,
+        frame.timing.good,
+        incoming && frame.timing.reachable,
       );
+      reticle.querySelector<SVGElement>(".timing-ring")!.style.display =
+        incoming ? "" : "none";
+      reticle
+        .querySelector(".green")!
+        .setAttribute(
+          "d",
+          geometry.showGreen
+            ? ringArc(geometry.zoneStart, geometry.zoneEnd)
+            : "",
+        );
+      reticle
+        .querySelector(".marker")!
+        .setAttribute("transform", `rotate(${geometry.angle} 70 70)`);
     }
     text(
       "prompt",
