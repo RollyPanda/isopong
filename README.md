@@ -2,9 +2,21 @@
 
 2D and 3D browser ping pong game
 
-# RALLY 1.6.2
+# RALLY 1.7.0
 
 A browser table tennis game with first-person and fixed 2D court views built with Three.js, TypeScript and Vite. The blue arena, ghost athletes and red paddle are procedural. Play against the CPU or use reproducible practice feeds.
+
+## Anonymous multiplayer in 1.7.0
+
+`/party?quick=1` pairs the next two connected humans in the shared server's public queue. Private invitations never enter that queue. Both players explicitly ready up; no CPU substitution or invented online counts are used. Searches expire after two minutes and cancel/disconnect removes waiting seats. Public matches retain server-authoritative physics, seat-token reconnect, rematches and capacity/message limits. Public rooms cannot be joined by guessing an invite code. This is an unranked queue on the current server, without skill or regional matchmaking.
+
+## Player experience in 1.7.0
+
+The lobby now links to working play, learning, controls and local progress. Choose CPU difficulty and view before launching. `?learn=1` opens guided practice with automatic footwork; `?practice=1` opens the existing feeder. Guidance observes contacts without modifying physics or timing. Completed CPU matches show a replay/share summary; Enter also starts a rematch.
+
+Personal best, a local-calendar daily eight-return goal, and the last 20 finished solo/private/public matches are stored in `isopong.progress.v1`. This is device-local progress, not a verified ladder or account. No names, invite codes or seat tokens are included. Blocked storage does not prevent play. Private joining accepts a code or same-site invite link; a visible, selectable invite link remains available if clipboard access fails. Match results can be shared without exposing a private room link.
+
+Validation includes storage recovery, daily rollover, deduplication, bounded history, private-data stripping, and invite URL validation alongside the existing physics, CPU, timing and two-client private-match suites.
 
 ## Contact feel in 1.6.2
 

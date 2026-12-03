@@ -900,3 +900,153 @@ p {
     transition: none !important;
   }
 }
+
+/* Keep the playable experience in front; the rail now shows real local progress. */
+.quick-start {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+  margin-top: 20px;
+}
+.quick-start label {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  color: #c9ccc5;
+}
+.quick-start select {
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 12px;
+  background: #101615;
+  color: #e9e9e6;
+  border: 1px solid #56605a;
+  border-radius: 6px;
+  min-height: 43px;
+}
+.play-card-body {
+  display: block;
+}
+.play-card-body > div {
+  grid-row: auto;
+}
+.play-card-body > .quick-start {
+  flex-basis: 100%;
+}
+.friend-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-block: 24px;
+  border-block: 1px solid var(--border);
+}
+.friend-row > div {
+  flex: 1 1 280px;
+}
+.friend-row p,
+.practice-row p {
+  color: #b4bcb5;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 10px 0 16px;
+  max-width: 65ch;
+}
+.practice-row .text-link,
+.learn-list + .primary-link + .text-link {
+  margin-left: 20px;
+}
+.desktop-note {
+  color: #b4bcb5;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 28px;
+}
+.goal-rail {
+  padding: 12px 0 30px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+}
+.goal-rail h2 {
+  font-size: 16px;
+}
+.goal-rail p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b4bcb5;
+  margin: 10px 0 18px;
+}
+.goal-rail strong {
+  font-size: 32px;
+  display: block;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 12px;
+}
+.goal-rail progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--gold);
+}
+.progress-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border);
+}
+.progress-summary dt {
+  font-size: 13px;
+  color: #b4bcb5;
+}
+.progress-summary dd {
+  margin: 8px 0 0;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.history-scroll {
+  overflow-x: auto;
+  margin-top: 24px;
+}
+.match-history {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+}
+.match-history th,
+.match-history td {
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.match-history th {
+  font-weight: 500;
+  color: #b4bcb5;
+}
+.site-sidebar a[aria-current="page"] {
+  color: var(--gold);
+  background: #e9bb490b;
+}
+@media (max-width: 650px) {
+  .quick-start {
+    gap: 14px;
+  }
+  .quick-start label {
+    flex: 1 1 140px;
+  }
+  .quick-start .primary-link {
+    width: 100%;
+    text-align: center;
+  }
+  .play-card-body {
+    display: block;
+  }
+  .friend-row .primary-link {
+    width: auto;
+  }
+  .home-title {
+    font-size: 64px;
+  }
+}

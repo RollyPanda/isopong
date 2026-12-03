@@ -420,3 +420,44 @@ body {
     font-size: 12px;
   }
 }
+.party .invite-url-label {
+  display: block;
+  margin: 18px 0 8px;
+  font-size: 13px;
+}
+.party #invite-url {
+  width: 100%;
+  font-size: 13px;
+  background: #101a15;
+}
+.party .invite-help {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #c0ccc2;
+}
+.party #friend-result {
+  padding: 20px 0;
+  border-top: 1px solid #53605a;
+  margin-top: 20px;
+}
+.party #friend-result h2 {
+  font-size: 18px;
+}
+.party #friend-result p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.party #friend-result a {
+  display: inline-block;
+  padding: 12px;
+  color: #e9bb49;
+}
+
+.party .solo-fallback {
+  display: inline-block;
+  color: #e9bb49;
+  margin-top: 20px;
+  font-size: 14px;
+  text-underline-offset: 4px;
+  text-decoration: underline;
+}
