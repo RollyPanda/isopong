@@ -393,3 +393,30 @@ body {
 .party #shots button.selected {
   border-color: #efc478;
 }
+
+.party #connection {
+  color: #c3dccd;
+  font-variant-numeric: tabular-nums;
+}
+.party #connection[data-quality="unstable"],
+.party #connection[data-quality="stalled"] {
+  color: #efc478;
+}
+.party .score small {
+  font-variant-numeric: tabular-nums;
+}
+.party #leave {
+  color: #f4bdad;
+}
+@media (max-width: 650px) {
+  .party header {
+    gap: 10px;
+    padding-inline: 14px;
+  }
+  .party header > span {
+    display: none;
+  }
+  .party #connection {
+    font-size: 12px;
+  }
+}

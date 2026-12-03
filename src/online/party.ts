@@ -1,4 +1,5 @@
 import "./party.css";
+import { ConnectionHealth, NETWORK } from "./network";
 import { GameAudio } from "../game/audio";
 import { loadBindings, keyName } from "../player/bindings";
 import { createKeybindMenu } from "../ui/keybind-menu";
@@ -19,7 +20,7 @@ import type { createCourt } from "./view";
 document.title = "Private table · IsoPong";
 const app = document.querySelector<HTMLElement>("#app")!;
 app.innerHTML = `<main class="party"><div id="court" hidden></div>
-<header><a href="/" class="wordmark">ISOPONG</a><span>Private table</span><a href="/" id="lobby">Lobby ↗</a></header>
+<header><a href="/" class="wordmark">ISOPONG</a><span>Private table</span><small id="connection" role="status">Not connected</small><a href="/" id="lobby">Lobby ↗</a></header>
 <section id="room-panel"><div class="table-art" aria-hidden="true"><i></i><b></b></div>
 <h1 id="title">Play a friend.</h1><p id="detail">Share a table for a best-of-three match. First to 11, win by two.</p>
 <div id="entry"><button class="gold" id="create">Challenge a friend</button><form id="join"><label for="code">Party code</label><div><input id="code" maxlength="6" placeholder="6-character code" autocomplete="off" autocapitalize="characters" required><button>Join</button></div></form></div>
@@ -29,9 +30,9 @@ app.innerHTML = `<main class="party"><div id="court" hidden></div>
 <label for="target-icon">Target icon</label><select id="target-icon"><option value="crosshair">Small crosshair</option><option value="dot">Minimal dot</option><option value="diamond">Diamond</option><option value="ring">Open ring</option></select>
 <label for="target-size">Target size <output id="target-size-value">100%</output></label><input id="target-size" type="range" min="50" max="200" step="5" value="100">
 <div id="keybinds"></div></details>
-<div id="actions"><button id="ready" hidden class="gold">Ready to play</button><button id="cancel" hidden>Cancel invitation</button><button id="retry" hidden>Reconnect</button></div>
+<div id="actions"><button id="leave" hidden>Leave table</button><button id="new-table" hidden>New table</button><button id="ready" hidden class="gold">Ready to play</button><button id="cancel" hidden>Cancel invitation</button><button id="retry" hidden>Reconnect</button></div>
 <p id="notice" role="status"></p></section>
-<div id="match-hud" hidden><div class="score"><span>You <b id="mine">0</b></span><small id="games">Games 0–0</small><span><b id="theirs">0</b> Opponent</span></div>
+<div id="match-hud" hidden><div class="score"><span>You <b id="mine">0</b></span><small><span id="games">Games 0–0</span><span id="rally-count"></span></small><span><b id="theirs">0</b> Opponent</span></div>
 <div class="bottom"><strong id="prompt"></strong><small id="spin"></small><div id="shots"></div></div>
 <div id="online-target" aria-hidden="true"><svg viewBox="0 0 140 140" fill="none"><g class="timing-ring"><circle class="outline" cx="70" cy="70" r="50"/><circle class="track" cx="70" cy="70" r="50"/><path class="green"/><path class="marker" d="M113 70h16"/></g><path class="icon crosshair" d="M60 70h7m6 0h7M70 60v7m0 6v7"/><circle class="icon dot" cx="70" cy="70" r="3"/><path class="icon diamond" d="M70 61l9 9-9 9-9-9z"/><circle class="icon ring" cx="70" cy="70" r="7"/></svg></div>
 <button id="options">Options</button></div></main>`;
@@ -43,6 +44,8 @@ const text = (id: string, value: string) => {
 const hidden = (id: string, value: boolean) => {
   el(id).hidden = value;
 };
+const health = new ConnectionHealth();
+let lastFrameAt = 0;
 const binds = loadBindings(),
   audio = new GameAudio(),
   keys = new Set<string>();
@@ -197,6 +200,8 @@ function update() {
   hidden("share", typeof navigator.share !== "function");
   hidden("ready", !room || room.status === "paused" || busy);
   hidden("cancel", !room || room.status !== "waiting" || busy);
+  hidden("leave", !room || room.status === "waiting" || busy);
+  hidden("new-table", room?.status !== "finished" || busy);
   hidden("retry", !code || !token() || !terminal || busy);
   el<HTMLButtonElement>("ready").disabled =
     !inPlay && (room?.ready[seat] ?? false);
@@ -299,15 +304,25 @@ el("cancel").onclick = () => {
     exitTable();
   }
 };
-function exitTable() {
+function exitTable(destination = "/party") {
   terminal = true;
   generation++;
   clearTimeout(retryTimer);
   socket?.close();
   remember(null);
-  location.assign("/party");
+  location.assign(destination);
 }
+el("leave").onclick = () => {
+  send({ type: "leave" });
+  exitTable();
+};
+el("new-table").onclick = () => {
+  send({ type: "leave" });
+  exitTable("/party?create=1");
+};
 function resetMatch() {
+  renderer?.reset();
+  lastFrameAt = 0;
   frame = null;
   lastEvent = 0;
   held = null;
@@ -335,6 +350,9 @@ async function locate() {
   return url;
 }
 async function connect(intent: "create" | "join" | "resume") {
+  health.receive(performance.now());
+  health.rtt = null;
+  health.jitter = 0;
   busy = true;
   terminal = false;
   notify("");
@@ -342,18 +360,63 @@ async function connect(intent: "create" | "join" | "resume") {
   const mine = ++generation;
   let syncTimer = 0;
   let handshakeTimer = 0;
+  let watchdog = 0;
   try {
     const endpoint = await locate();
     if (mine !== generation) return;
     const ws = (socket = new WebSocket(endpoint));
+    let abandoned = false;
+    const disconnected = () => {
+      if (abandoned) return;
+      abandoned = true;
+      clearInterval(syncTimer);
+      clearInterval(watchdog);
+      clearTimeout(handshakeTimer);
+      if (mine !== generation || terminal) return;
+      running = false;
+      busy = false;
+      held = null;
+      keys.clear();
+      notify("Connection interrupted.");
+      if (token() && retries < 14) {
+        busy = true;
+        update();
+        retryTimer = window.setTimeout(
+          () => void connect("resume"),
+          Math.min(2300, 350 + retries++ * 220),
+        );
+      } else {
+        terminal = true;
+        room = null;
+        notify("Private table unavailable. Reconnect or return to the lobby.");
+        update();
+      }
+    };
     // Cover both socket establishment and the seat acknowledgement. A lost
     // endpoint must never leave the invitation stuck on Connecting forever.
-    handshakeTimer = window.setTimeout(() => ws.close(), 10000);
+    handshakeTimer = window.setTimeout(() => {
+      disconnected();
+      ws.close(4000, "Handshake timed out");
+    }, 10000);
     ws.onopen = () => {
-      if (mine !== generation) {
+      if (mine !== generation || abandoned) {
         ws.close();
         return;
       }
+      health.receive(performance.now());
+      watchdog = window.setInterval(() => {
+        if (mine !== generation) return;
+        const now = performance.now();
+        if (
+          health.state(now) === "disconnected" ||
+          (room?.status === "playing" &&
+            lastFrameAt > 0 &&
+            now - lastFrameAt > NETWORK.reconnectAfter)
+        ) {
+          disconnected();
+          ws.close(4000, "Match updates stopped");
+        }
+      }, 1000);
       synced = false;
       bestRTT = Infinity;
       send({ type: "sync", client: performance.now() });
@@ -364,7 +427,8 @@ async function connect(intent: "create" | "join" | "resume") {
       );
     };
     ws.onmessage = (e) => {
-      if (mine !== generation) return;
+      if (mine !== generation || abandoned) return;
+      health.receive(performance.now());
       let msg;
       try {
         msg = JSON.parse(e.data);
@@ -375,6 +439,7 @@ async function connect(intent: "create" | "join" | "resume") {
       if (!msg || typeof msg !== "object") return;
       if (msg.type === "sync") {
         const rtt = performance.now() - msg.client;
+        health.sample(rtt);
         if (!synced || rtt <= bestRTT + 5) {
           offset = msg.server - (msg.client + rtt / 2);
           bestRTT = Math.min(rtt, bestRTT);
@@ -411,12 +476,20 @@ async function connect(intent: "create" | "join" | "resume") {
       if (msg.type === "room") {
         if (room?.match !== msg.match) resetMatch();
         if (room?.status === "playing" && msg.status !== "playing") clear();
+        if (msg.status === "playing" && room?.status !== "playing")
+          lastFrameAt = performance.now();
         room = msg;
         busy = false;
         update();
         return;
       }
       if (msg.type === "frame" && msg.match === room?.match) {
+        lastFrameAt = performance.now();
+        if (
+          frame?.rally !== msg.rally ||
+          !["rally", "ready"].includes(msg.phase)
+        )
+          held = null;
         frame = msg as Snapshot;
         if (!synced) offset = frame.at - performance.now();
         const local = frame.events
@@ -441,7 +514,7 @@ async function connect(intent: "create" | "join" | "resume") {
           });
         audio.playEvents(local);
         for (const e of local) {
-          if (!reduced) renderer?.hit(e);
+          renderer?.hit(e);
           if (e.side === 0 && (e.kind === "whiff" || e.kind === "paddle")) {
             feedback =
               e.kind === "whiff"
@@ -457,32 +530,11 @@ async function connect(intent: "create" | "join" | "resume") {
         text("mine", String(frame.score[seat]));
         text("theirs", String(frame.score[1 - seat]));
         text("games", `Games ${frame.games[seat]}–${frame.games[1 - seat]}`);
+        text("rally-count", frame.count > 1 ? ` · Rally ${frame.count}` : "");
         if (room?.status === "finished") update();
       }
     };
-    ws.onclose = () => {
-      clearInterval(syncTimer);
-      clearTimeout(handshakeTimer);
-      if (mine !== generation || terminal) return;
-      running = false;
-      busy = false;
-      held = null;
-      keys.clear();
-      notify("Connection interrupted.");
-      if (token() && retries < 14) {
-        busy = true;
-        update();
-        retryTimer = window.setTimeout(
-          () => void connect("resume"),
-          Math.min(2300, 350 + retries++ * 220),
-        );
-      } else {
-        terminal = true;
-        room = null;
-        notify("Private table unavailable. Reconnect or return to the lobby.");
-        update();
-      }
-    };
+    ws.onclose = disconnected;
   } catch {
     if (mine !== generation) return;
     busy = false;
@@ -517,7 +569,13 @@ el("lobby").onclick = () => {
   if (room?.status === "playing") send({ type: "leave" });
 };
 function input(action: Action, recipe: ShotRecipe = held ?? lastShot) {
-  if (!frame || !running) return;
+  if (
+    !frame ||
+    !running ||
+    (action !== "clear" &&
+      performance.now() - lastFrameAt > NETWORK.frameStalledAfter)
+  )
+    return;
   const spin = readSpin(keys, binds);
   send({
     type: "input",
@@ -534,7 +592,12 @@ function input(action: Action, recipe: ShotRecipe = held ?? lastShot) {
   });
 }
 function press(recipe: ShotRecipe) {
-  if (!running || held) return;
+  if (
+    !running ||
+    held ||
+    performance.now() - lastFrameAt > NETWORK.frameStalledAfter
+  )
+    return;
   audio.unlock();
   held = lastShot = recipe;
   began = performance.now();
@@ -619,6 +682,30 @@ main.addEventListener("pointerup", () => {
 });
 main.addEventListener("pointercancel", clear);
 function draw() {
+  const now = performance.now();
+  const stale =
+    room?.status === "playing" &&
+    lastFrameAt > 0 &&
+    now - lastFrameAt > NETWORK.frameStalledAfter;
+  const state = health.state(now);
+  const label = busy
+    ? "Connecting…"
+    : socket?.readyState !== WebSocket.OPEN
+      ? "Not connected"
+      : stale || state === "stalled"
+        ? "Waiting for updates…"
+        : health.rtt === null
+          ? "Measuring connection…"
+          : `${Math.round(health.rtt)} ms${state === "unstable" ? " · Unstable" : ""}`;
+  text("connection", label);
+  el("connection").dataset.quality = stale ? "stalled" : state;
+  if (room?.status === "paused" && room.deadline !== null) {
+    text(
+      "detail",
+      `Seat reserved · ${Math.max(0, Math.ceil((room.deadline - serverNow()) / 1000))}s to reconnect. The interrupted point will be replayed.`,
+    );
+  }
+  if (stale && held) clear();
   if (running && frame) {
     const advance = Math.min(
       0.215,
@@ -632,8 +719,6 @@ function draw() {
       advance,
       charge,
       held ?? lastShot,
-      spin.horizontal,
-      -spin.vertical,
       yaw,
       pitch,
       reduced,
@@ -670,7 +755,7 @@ function draw() {
       const geometry = targetTimingGeometry(
         remaining ?? 0,
         frame.timing.good,
-        incoming && frame.timing.reachable,
+        incoming && !stale && frame.timing.reachable,
       );
       reticle.querySelector<SVGElement>(".timing-ring")!.style.display =
         incoming ? "" : "none";
@@ -688,19 +773,21 @@ function draw() {
     }
     text(
       "prompt",
-      frame.phase === "ready"
-        ? frame.server === seat
-          ? `${keyName(binds.topspin)} or tap to serve`
-          : "Opponent to serve"
-        : frame.phase === "point" || frame.phase === "game"
-          ? frame.reason
-          : feedback && performance.now() < feedbackUntil
-            ? feedback
-            : incoming
-              ? "Release in green"
-              : frame.phase === "toss"
-                ? "Serving"
-                : "Opponent’s return",
+      stale
+        ? "Waiting for match updates…"
+        : frame.phase === "ready"
+          ? frame.server === seat
+            ? `${keyName(binds.topspin)} or tap to serve`
+            : "Opponent to serve"
+          : frame.phase === "point" || frame.phase === "game"
+            ? frame.reason
+            : feedback && performance.now() < feedbackUntil
+              ? feedback
+              : incoming
+                ? "Release in green"
+                : frame.phase === "toss"
+                  ? "Serving"
+                  : "Opponent’s return",
     );
     text(
       "spin",

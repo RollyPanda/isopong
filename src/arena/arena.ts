@@ -1,13 +1,16 @@
 import * as THREE from "three";
 import { box, labelTexture } from "./geometry";
+import { surfaceTexture } from "./surface-texture";
 import { createTable } from "./table";
 export function createArena(scene: THREE.Scene) {
   const group = new THREE.Group();
   scene.add(group);
   group.add(createTable());
   const floor = new THREE.MeshStandardMaterial({
-    color: 0x102b5b,
-    roughness: 0.84,
+    color: 0x0e2345,
+    roughness: 0.76,
+    bumpMap: surfaceTexture(18, 24),
+    bumpScale: 0.003,
     metalness: 0.09,
   });
   const wall = new THREE.MeshStandardMaterial({
@@ -16,7 +19,7 @@ export function createArena(scene: THREE.Scene) {
   });
   const panel = new THREE.MeshStandardMaterial({
     color: 0x0d1f3a,
-    roughness: 0.68,
+    roughness: 0.6,
     metalness: 0.25,
   });
   const black = new THREE.MeshStandardMaterial({
@@ -84,7 +87,12 @@ export function createArena(scene: THREE.Scene) {
   for (const x of [-2.75, 2.75]) {
     box(group, [1.2, 0.02, 0.016], [x, 0.84, -5.44], accent);
   }
-  const hemi = new THREE.HemisphereLight(0xc1d6ff, 0x122451, 2.25);
+  // Vertical aisle lights establish scale without postprocessing or bloom.
+  for (const x of [-2.2, 2.2]) {
+    box(group, [0.065, 2.4, 0.04], [x, 1.55, -7.65], black);
+    box(group, [0.018, 2.25, 0.045], [x, 1.55, -7.62], accent);
+  }
+  const hemi = new THREE.HemisphereLight(0xc1d6ff, 0x233957, 2.4);
   scene.add(hemi);
   const key = new THREE.DirectionalLight(0xd9e9ff, 3.5);
   key.position.set(1.5, 6, 2);
@@ -101,6 +109,9 @@ export function createArena(scene: THREE.Scene) {
   const rim = new THREE.DirectionalLight(0x528aff, 2);
   rim.position.set(0, 3, -5);
   scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xa0d5ee, 0.85);
+  fill.position.set(-4, 2.8, -1);
+  scene.add(fill);
   const blueLight = new THREE.PointLight(0x1262ff, 7, 9, 2);
   blueLight.position.set(0, 1.9, -3.5);
   scene.add(blueLight);

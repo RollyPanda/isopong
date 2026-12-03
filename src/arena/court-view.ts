@@ -18,6 +18,8 @@ interface CourtFrame {
   path: THREE.Line;
   paddleTrails: readonly [PaddleTrail, PaddleTrail];
   realTime: number;
+  reducedMotion?: boolean;
+  ballSpin?: number;
 }
 
 export class CourtView {
@@ -32,6 +34,7 @@ export class CourtView {
   private w = 0;
   private h = 0;
   private dpr = 1;
+  private ballHistory: { x: number; y: number; z: number; at: number }[] = [];
 
   constructor(container: HTMLElement) {
     this.canvas.className = "court-canvas";
@@ -50,7 +53,7 @@ export class CourtView {
     const bottom = this.h < 560 ? 65 : 100;
     this.unit = Math.max(
       10,
-      Math.min((this.h - top - bottom) / 5.25, this.w / 4.5),
+      Math.min((this.h - top - bottom) / 4.85, this.w / 4.5),
     );
     this.wide = this.unit * (this.w < 650 ? 1.46 : 1.85);
     this.center = top + (this.h - top - bottom) / 2 + this.unit * 0.57;
@@ -62,6 +65,7 @@ export class CourtView {
     this.camera.top = this.center / this.unit;
     this.camera.bottom = (this.center - this.h) / this.unit;
     this.camera.updateProjectionMatrix();
+    this.ballHistory.length = 0;
     this.paintFloor();
   }
   private point(x: number, y: number, z: number): Point {
@@ -147,10 +151,16 @@ export class CourtView {
       c.fillText("RALLY", 0, 0);
       c.restore();
     }
-    const back = this.point(-0.86, 0, -1.25),
-      front = this.point(0.98, 0, 1.68);
-    c.fillStyle = "#07192a46";
-    c.fillRect(back.x, back.y, front.x - back.x, front.y - back.y);
+    const ground = this.point(0, 0, 0.35);
+    c.save();
+    c.translate(ground.x, ground.y);
+    c.scale(this.wide * 1.08, u * 1.08);
+    const shadow = c.createRadialGradient(0, 0, 0.25, 0, 0, 1);
+    shadow.addColorStop(0, "#0413228c");
+    shadow.addColorStop(1, "#04132200");
+    c.fillStyle = shadow;
+    c.fillRect(-1, -1, 2, 2);
+    c.restore();
   }
   private table() {
     const c = this.ctx,
@@ -184,11 +194,19 @@ export class CourtView {
     c.fillStyle = "#0c3046";
     c.fillRect(a.x, a.y + 2, width, depth + 0.073 * u);
     const face = c.createLinearGradient(0, a.y, 0, b.y);
-    face.addColorStop(0, "#107c99");
+    face.addColorStop(0, "#218fa5");
     face.addColorStop(0.5, "#11788e");
-    face.addColorStop(1, "#10657f");
+    face.addColorStop(1, "#12637b");
     c.fillStyle = face;
     c.fillRect(a.x, a.y, width, depth);
+    // A thin bevel and shaded apron give the actual playing surface depth.
+    const apron = c.createLinearGradient(0, b.y, 0, b.y + u * 0.075);
+    apron.addColorStop(0, "#32566a");
+    apron.addColorStop(1, "#102638");
+    c.fillStyle = apron;
+    c.fillRect(a.x, b.y, width, u * 0.075);
+    c.fillStyle = "#bfe6eb3b";
+    c.fillRect(a.x + 2, a.y + 2, width - 4, Math.max(1, u * 0.009));
     const tape = Math.max(1.5, u * 0.016);
     c.lineWidth = tape;
     c.strokeStyle = "#d3f2f1";
@@ -281,7 +299,11 @@ export class CourtView {
     c.lineTo(hip.x + 0.195 * u, hip.y);
     c.quadraticCurveTo(hip.x, hip.y + 0.055 * u, hip.x - 0.195 * u, hip.y);
     c.closePath();
-    c.fillStyle = jersey;
+    const fabric = c.createLinearGradient(l.x, l.y, r.x, hip.y);
+    fabric.addColorStop(0, jersey);
+    fabric.addColorStop(0.55, near ? "#21b3dc" : "#db5b69");
+    fabric.addColorStop(1, trim);
+    c.fillStyle = fabric;
     c.fill();
     c.strokeStyle = trim;
     c.lineWidth = u * 0.024;
@@ -432,16 +454,53 @@ export class CourtView {
     this.athlete(f.player, true);
     if (f.ballVisible) {
       const p = this.at(f.ball),
-        radius = Math.max(3.4, 0.037 * u);
-      this.oval(c, p, radius + 1.1, radius + 1.1, "#233d4c");
-      this.oval(c, p, radius, radius, "#fff6cb");
-      this.oval(
-        c,
-        { x: p.x - radius * 0.25, y: p.y - radius * 0.32 },
-        radius * 0.32,
-        radius * 0.28,
-        "#ffffff",
+        radius = Math.max(3.8, 0.037 * u);
+      const previous = this.ballHistory[0];
+      if (
+        previous &&
+        (f.realTime < previous.at ||
+          Math.hypot(
+            f.ball.x - previous.x,
+            f.ball.y - previous.y,
+            f.ball.z - previous.z,
+          ) > 0.8)
+      )
+        this.ballHistory.length = 0;
+      this.ballHistory = this.ballHistory
+        .filter((sample) => f.realTime - sample.at < 0.065)
+        .slice(0, 7);
+      if (!f.reducedMotion) {
+        c.save();
+        c.lineCap = "round";
+        const tint = (f.ballSpin ?? 0) < -0.14 ? "#f2c484" : "#b8e7f5";
+        for (let i = this.ballHistory.length - 1; i >= 0; i--) {
+          const sample = this.ballHistory[i],
+            point = this.at(sample);
+          c.globalAlpha =
+            Math.max(0, 1 - (f.realTime - sample.at) / 0.065) * 0.3;
+          this.line(c, point, p, tint, radius * (0.5 + 0.5 / (i + 1)));
+        }
+        c.restore();
+      }
+      this.ballHistory.unshift({ ...f.ball, at: f.realTime });
+      const light = c.createRadialGradient(
+        p.x - radius * 0.3,
+        p.y - radius * 0.4,
+        radius * 0.05,
+        p.x,
+        p.y,
+        radius,
       );
+      light.addColorStop(0, "#ffffff");
+      light.addColorStop(0.6, "#fff5d8");
+      light.addColorStop(1, "#d1bf91");
+      this.oval(c, p, radius + 1.2, radius + 1.2, "#122c3e");
+      c.beginPath();
+      c.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      c.fillStyle = light;
+      c.fill();
+    } else {
+      this.ballHistory.length = 0;
     }
   }
 }

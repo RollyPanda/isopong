@@ -55,7 +55,7 @@ import { createBallEffects } from "./game/ball-effects";
 const app = document.querySelector<HTMLElement>("#app")!,
   hud = new HUD(state);
 try {
-  const { scene, camera, renderer, surface } = createRendering(app),
+  const { scene, camera, renderer, surface, prepare3D } = createRendering(app),
     arena = createArena(scene);
   const court = new CourtView(app);
   const spinIndicator = new SpinIndicator(hud.root);
@@ -756,6 +756,7 @@ try {
       match.phase === "rally" || match.phase === "toss" || match.netRebound,
       match.spin,
       match.time,
+      !state.reducedMotion,
     );
     if (match.contact?.focusId === focus.command?.activationId)
       focus.contactCompleted();
@@ -1084,8 +1085,13 @@ try {
         path: pathLine,
         paddleTrails,
         realTime,
+        reducedMotion: state.reducedMotion,
+        ballSpin: match.spin,
       });
-    else renderer?.render(scene, camera);
+    else {
+      prepare3D();
+      renderer?.render(scene, camera);
+    }
     renderedOnce = true;
     frameCount++;
     if (now - fpsStart > 600) {

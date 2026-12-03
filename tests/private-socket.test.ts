@@ -135,3 +135,66 @@ test(
     }
   },
 );
+
+test(
+  "real socket seat reclaim survives the old connection's delayed close",
+  { timeout: 8000 },
+  async () => {
+    const service = createPartyServer();
+    service.server.listen(0, "127.0.0.1");
+    await once(service.server, "listening");
+    const port = (service.server.address() as { port: number }).port;
+    const clients: WebSocket[] = [];
+    async function connect() {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/play`);
+      clients.push(ws);
+      const messages: any[] = [];
+      ws.on("message", (data) => messages.push(JSON.parse(String(data))));
+      await once(ws, "open");
+      return {
+        ws,
+        messages,
+        send: (type: string, extra = {}) =>
+          ws.send(JSON.stringify({ v: VERSION, type, ...extra })),
+        async wait(type: string, predicate = (_: any) => true) {
+          const until = Date.now() + 3000;
+          while (Date.now() < until) {
+            const index = messages.findIndex(
+              (x) => x.type === type && predicate(x),
+            );
+            if (index >= 0) return messages.splice(index, 1)[0];
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+          assert.fail("Missing " + type);
+        },
+      };
+    }
+    try {
+      const host = await connect();
+      host.send("create");
+      const seat = await host.wait("seat");
+      const guest = await connect();
+      guest.send("join", { code: seat.code });
+      await guest.wait("seat");
+      host.send("ready");
+      guest.send("ready");
+      const original = await guest.wait("room", (x) => x.status === "playing");
+      const back = await connect();
+      const oldClosed = once(host.ws, "close");
+      back.send("resume", { code: seat.code, token: seat.token });
+      await back.wait("seat");
+      assert.equal(
+        (await back.wait("room", (x) => x.status === "playing")).match,
+        original.match,
+      );
+      await oldClosed;
+      // The old close callback runs after replacement; the new stream stays live.
+      assert.equal((await back.wait("frame")).match, original.match);
+      back.send("sync", { client: 123 });
+      assert.equal((await back.wait("sync")).client, 123);
+    } finally {
+      clients.forEach((ws) => ws.terminate());
+      await service.close();
+    }
+  },
+);

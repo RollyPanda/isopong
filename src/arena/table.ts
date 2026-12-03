@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { surfaceTexture } from "./surface-texture";
 import { TABLE } from "../core/config";
 import { box, cylinderBetween } from "./geometry";
 export function createTable() {
@@ -6,7 +7,9 @@ export function createTable() {
   root.name = "Regulation table";
   const blue = new THREE.MeshStandardMaterial({
     color: 0x103985,
-    roughness: 0.75,
+    roughness: 0.7,
+    bumpMap: surfaceTexture(5, 9),
+    bumpScale: 0.0007,
     metalness: 0.04,
   });
   const frame = new THREE.MeshStandardMaterial({

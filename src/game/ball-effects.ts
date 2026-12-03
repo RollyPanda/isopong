@@ -41,9 +41,15 @@ export function createBallEffects(scene: THREE.Scene) {
   const history: { x: number; y: number; z: number; t: number }[] = [];
   let lastTime = -1;
   return {
-    update(position: THREE.Vector3, live: boolean, spin = 0, time = 0) {
+    update(
+      position: THREE.Vector3,
+      live: boolean,
+      spin = 0,
+      time = 0,
+      trailEnabled = true,
+    ) {
       shadow.visible = live;
-      trail.visible = live;
+      trail.visible = live && trailEnabled;
       const overTable =
         Math.abs(position.x) < TABLE.width / 2 &&
         Math.abs(position.z) < TABLE.length / 2;

@@ -221,13 +221,17 @@ export class Duel {
       server: m.server,
       winner: m.winner,
       count: m.rally,
-      bodies: this.players.map(({ frame: f }) => ({
+      bodies: this.players.map(({ frame: f, stroke }) => ({
         x: f.x,
         z: f.z,
         vx: f.vx ?? 0,
         vz: f.vz ?? 0,
+        recipe: stroke.recipe,
+        charge: stroke.chargeLevel(m.time),
       })),
       ball: { ...m.position },
+      spin: m.spin,
+      sideSpin: m.sideSpin,
       future,
       contactAt: cue === null ? null : m.time + cue,
       timing: {

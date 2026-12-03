@@ -1,3 +1,4 @@
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import * as THREE from "three";
 export function createRendering(container: HTMLElement) {
   const surface = document.createElement("canvas");
@@ -31,6 +32,17 @@ export function createRendering(container: HTMLElement) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x070f20);
   scene.fog = new THREE.FogExp2(0x0b1630, 0.038);
+  let environmentReady = false;
+  const prepare3D = () => {
+    if (!renderer || environmentReady) return;
+    const room = new RoomEnvironment();
+    const generator = new THREE.PMREMGenerator(renderer);
+    scene.environment = generator.fromScene(room, 0.04).texture;
+    scene.environmentIntensity = 0.3;
+    room.dispose();
+    generator.dispose();
+    environmentReady = true;
+  };
   const camera = new THREE.PerspectiveCamera(
     65,
     innerWidth / innerHeight,
@@ -44,5 +56,5 @@ export function createRendering(container: HTMLElement) {
     renderer?.setSize(innerWidth, innerHeight);
   };
   addEventListener("resize", resize);
-  return { renderer, surface, scene, camera };
+  return { renderer, surface, scene, camera, prepare3D };
 }
