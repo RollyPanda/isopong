@@ -1,4 +1,10 @@
 import "./lobby.css";
+import {
+  loadBindings,
+  keyName,
+  bindingStorageKey,
+  type Action,
+} from "../player/bindings";
 
 type Page = {
   path: string;
@@ -267,20 +273,34 @@ function homepage() {
 }
 function shell(p: Page) {
   let detail = `<div class="shell-sections">${p.items.map((item) => `<section><h2>${item}</h2><div class="section-placeholder" aria-hidden="true"><i></i><i></i></div></section>`).join("")}</div>`;
-  if (p.path === "/controls")
+  if (p.path === "/controls") {
+    const bindings = loadBindings();
+    const keys = (...actions: Action[]) =>
+      actions.map((action) => keyName(bindings[action])).join(" / ");
     detail = `<div class="control-table">${[
-      ["W / A / S / D", "Move and add top / left / back / right spin"],
-      ["Mouse / arrow keys", "Aim your landing point"],
-      ["Space", "Serve / prepare topspin"],
-      ["I / J / K / L / M", "Smash / chop / drop / block / lob"],
-      ["Z", "Arm Focus"],
+      [
+        keys("spinTop", "spinLeft", "spinBack", "spinRight"),
+        "Move and add top / left / back / right spin",
+      ],
+      [
+        "Mouse / " + keys("aimUp", "aimDown", "aimLeft", "aimRight"),
+        "Aim your landing point",
+      ],
+      [keys("topspin"), "Serve / prepare topspin"],
+      [
+        keys("smash", "chop", "drop", "block", "lob"),
+        "Smash / chop / drop / block / lob",
+      ],
+      [keys("focus"), "Arm Focus"],
       ["Esc", "Pause"],
-      ["H", "Settings and keybinds"],
+      [keys("settings"), "Settings and keybinds"],
+      [keys("mute"), "Toggle sound"],
     ]
       .map(
         ([key, action]) => `<div><kbd>${key}</kbd><span>${action}</span></div>`,
       )
       .join("")}</div>`;
+  }
   if (p.path === "/how-to-play")
     detail = `<div class="learn-list"><section><h2>Start the point</h2><p>Press Space to serve. Use the mouse or arrow keys to place your landing target.</p></section><section><h2>Time your return</h2><p>Hold a shot key to prepare. Release as the timing meter enters the green window.</p></section><section><h2>Put spin on it</h2><p>Move with WASD as you release. W + A produces top-left spin. The target shows your intended spin.</p></section></div>`;
   if (p.path === "/changelog")
@@ -331,3 +351,8 @@ app.addEventListener("click", (e) => {
 });
 addEventListener("popstate", render);
 render();
+
+addEventListener("storage", (event) => {
+  if (event.key === bindingStorageKey && location.pathname === "/controls")
+    render();
+});

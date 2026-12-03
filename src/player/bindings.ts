@@ -63,6 +63,18 @@ export function normalizeBindings(saved: unknown, legacy = false): Bindings {
     lob: "KeyM",
     mute: "KeyU",
   };
+  // Some browsers saved the former stock profile under the newer storage key.
+  // Recognize that complete profile by its shot assignments, not its key version.
+  const oldShots = [
+    "topspin",
+    "smash",
+    "chop",
+    "drop",
+    "block",
+    "lob",
+  ] as const;
+  const oldProfile = oldShots.every((action) => values[action] === old[action]);
+  const baseline = legacy || oldProfile ? old : defaultBindings;
   const used = new Set<string>();
   const pending: Action[] = [];
   // Reserve custom overrides before assigning defaults, so a migration cannot
@@ -72,7 +84,7 @@ export function normalizeBindings(saved: unknown, legacy = false): Bindings {
     if (
       typeof value === "string" &&
       bindable(value) &&
-      value !== (legacy ? old[action] : defaultBindings[action]) &&
+      value !== baseline[action] &&
       !used.has(value)
     ) {
       result[action] = value;
