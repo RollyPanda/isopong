@@ -1,5 +1,5 @@
 import { devSettings } from "./dev-settings.ts";
-import { CONTACT_CONFIG } from "./balance.ts";
+import { CONTACT_CONFIG, SHOT_FLIGHT } from "./balance.ts";
 import { BALL_RADIUS, TABLE } from "../core/config.ts";
 import type { Aim, Spin, Stroke } from "./stroke.ts";
 import { clamp, timingQuality, PERFECT_WINDOW } from "./stroke.ts";
@@ -229,29 +229,37 @@ export function strokeFlight(
           : 1),
     sideSpin = (shot.sideSpin ?? 0) * (shot.spinMultiplier ?? 1);
   const distance = Math.hypot(target.x - start.x, target.z - start.z);
+  const profile = shot.recipe ? SHOT_FLIGHT[shot.recipe] : null;
+  const speed = profile
+    ? profile.speed +
+      shot.power * profile.powerGain +
+      Math.min(shot.incomingSpeed ?? 0, 14) * profile.incomingTransfer
+    : 4.2 +
+      shot.power * (3.3 + 0.5 * quality) +
+      Math.min(shot.incomingSpeed ?? 0, 10) * 0.015;
+  const counter =
+    shot.variation === "counterloop"
+      ? Math.max(0, incomingSpin) * 0.45
+      : shot.variation === "punch-block"
+        ? 0.55
+        : 0;
   let duration = clamp(
     distance /
-      (4.2 +
-        shot.power * (3.3 + 0.5 * quality) +
-        Math.min(shot.incomingSpeed ?? 0, 10) * 0.015 +
-        Math.abs(shot.paddleVelocity?.z ?? 0) * 0.012 +
-        (shot.recipe === "block"
-          ? Math.min(shot.incomingSpeed ?? 0, 14) * 0.35
-          : 0) +
-        (shot.variation === "counterloop"
-          ? Math.max(0, incomingSpin) * 0.7
-          : 0)),
-    0.28,
-    0.88,
+      (speed + counter + Math.abs(shot.paddleVelocity?.z ?? 0) * 0.012),
+    profile?.minimumTime ?? 0.28,
+    profile?.maximumTime ?? 0.88,
   );
   if (shot.recipe === "lob")
-    duration = Math.max(
-      duration,
-      1.05 + (1 - (shot.assessment?.balance ?? 1)) * 0.25,
-    );
+    duration =
+      Math.max(
+        duration,
+        SHOT_FLIGHT.lob.minimumTime + shot.power * SHOT_FLIGHT.lob.liftPerPower,
+      ) +
+      (1 - (shot.assessment?.balance ?? 1)) * 0.18;
   if (shot.variation === "push") duration = Math.max(duration, 0.56);
   if (shot.recipe === "drop")
     duration = Math.max(duration, CONTACT_CONFIG.dropFlightMinimum);
+  const maximumDuration = Math.max(1.16, profile?.maximumTime ?? 0);
   let flight: Flight = {
     position: start,
     velocity: { x: 0, y: 0, z: 0 },
@@ -292,7 +300,7 @@ export function strokeFlight(
     }
     const landing = predictLanding(flight);
     if (landing.legal) break;
-    duration = Math.min(1.16, duration * 1.09 + 0.015);
+    duration = Math.min(maximumDuration, duration * 1.09 + 0.015);
   }
   // The whole perfect gate has zero scatter, including overcharged strokes.
   const perfect = shot.assessment?.perfectTolerance ?? PERFECT_WINDOW;
