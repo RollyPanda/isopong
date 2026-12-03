@@ -177,13 +177,15 @@ export const CONTACT_CONFIG = {
 } as const;
 export const CPU_CONFIG = {
   beginner: {
-    speed: 1.65,
-    reaction: 0.19,
+    speed: 1.3,
+    reaction: 0.26,
     timingError: 0.035,
-    charge: 0.22,
+    charge: 0.1,
+    strength: 0.65,
+    executionLapse: 0.22,
     centerPreference: 0.72,
-    neutralShots: { topspin: 0.88, chop: 0.08, block: 0.04 },
-    attackChance: 0.28,
+    neutralShots: { topspin: 0.55, chop: 0.2, block: 0.17, lob: 0.08 },
+    attackChance: 0.12,
     blockChance: 0.62,
     pushChance: 0.55,
     dropChance: 0.04,
@@ -195,8 +197,10 @@ export const CPU_CONFIG = {
     reaction: 0.12,
     timingError: 0.018,
     charge: 0.38,
+    strength: 0.9,
+    executionLapse: 0.065,
     centerPreference: 0.42,
-    neutralShots: { topspin: 0.82, chop: 0.1, block: 0.08 },
+    neutralShots: { topspin: 0.6, chop: 0.18, block: 0.16, lob: 0.06 },
     attackChance: 0.6,
     blockChance: 0.82,
     pushChance: 0.74,
@@ -209,8 +213,10 @@ export const CPU_CONFIG = {
     reaction: 0.09,
     timingError: 0.008,
     charge: 0.53,
+    strength: 1,
+    executionLapse: 0.012,
     centerPreference: 0.18,
-    neutralShots: { topspin: 0.78, chop: 0.1, block: 0.12 },
+    neutralShots: { topspin: 0.65, chop: 0.14, block: 0.18, lob: 0.03 },
     attackChance: 0.88,
     blockChance: 0.94,
     pushChance: 0.88,
@@ -218,6 +224,13 @@ export const CPU_CONFIG = {
     lobChance: 0.8,
     placement: 0.9,
   },
+} as const;
+/** Beginner practice remains a cooperative feeder, distinct from a scored opponent. */
+export const CPU_TRAINING_CONFIG = {
+  speed: 1.65,
+  reaction: 0.19,
+  charge: 0.22,
+  strength: 1,
 } as const;
 export const RETURN_TIMING = {
   quickBuffer: 0.55,
