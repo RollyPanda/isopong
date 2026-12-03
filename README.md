@@ -2,7 +2,7 @@
 
 2D and 3D browser ping pong game
 
-# RALLY 1.5.0
+# RALLY 1.6.0
 
 A browser table tennis game with first-person and fixed 2D court views built with Three.js, TypeScript and Vite. The blue arena, ghost athletes and red paddle are procedural. Play against the CPU or use reproducible practice feeds.
 
@@ -131,3 +131,5 @@ Beginner reacts later, moves more slowly, uses less charge, aims nearer the cent
 Each selectable shot now has its own flight profile: topspin is medium-paced with a low/medium arc and downward Magnus dip; block is a lower, slower redirect with modest incoming-pace transfer; chop is a controlled floating backspin return; drop is a soft short placement; lob has a high, slow flight with charge increasing lift; smash is a very fast, descending attack from a suitable high contact. Low, stretched or otherwise unsuitable contacts still limit execution through the shared contact evaluator. Gravity, drag, Magnus forces, table/net collision rules and player timing tolerances are retained. The trajectory solver still calibrates against the actual fixed-step flight physics.
 
 Validation includes flight speed/apex/dip and perfect-landing sweeps across all six recipes, both sides, charge, placement and contact depth. CPU tests cover neutral distributions, contextual choices, 180 seeded incoming returns, 27 wide pressure patterns per level and nine 60-second controlled rally simulations using bounded player footwork and timed returns.
+
+Every game view displays a small bottom-right version watermark, including private 2D/3D play. The release version comes from `package.json`; the short build identifier comes from the Vercel deployment commit (or local Git commit). Keep release versions synchronized in the package and lockfile for every user-facing update; the header reads the same version.
