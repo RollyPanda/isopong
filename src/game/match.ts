@@ -5,6 +5,7 @@ import {
   contactBodyTarget,
 } from "./contact-evaluation.ts";
 import type { ContactAssessment } from "./contact-evaluation.ts";
+import { chooseCPURecipe } from "./cpu.ts";
 import { CPU_CONFIG, SHOT_TUNING, PRACTICE_FEEDS } from "./balance.ts";
 import type { ShotRecipe, PracticePattern } from "./balance.ts";
 import { FootworkMotor } from "../player/footwork.ts";
@@ -890,28 +891,9 @@ export class Match {
   ): Stroke {
     const cfg = CPU_CONFIG[this.difficulty],
       c = serve ? null : this.assessment(1, player);
-    let recipe: ShotRecipe = "topspin";
-    if (c) {
-      const short = Math.abs(c.point.z) < 1.35;
-      if (c.balance < 0.52 || c.displacement > 0.9)
-        recipe = Math.abs(this.aiZ) > 3.1 ? "lob" : "block";
-      else if (c.speed > 7.2) recipe = "block";
-      else if (c.point.y > 1.43 && c.speed < 6 && c.preparation > 0.28)
-        recipe = "smash";
-      else if (Math.abs(player.z) > 2.95 && c.speed < 6 && this.rally > 1)
-        recipe = "drop";
-      else if (short && c.spin < -0.35) recipe = "chop";
-      else if (this.rally % 5 === 3 && c.speed < 5.6) recipe = "chop";
-      else if (
-        this.rally % 4 === 2 &&
-        c.speed < 5.5 &&
-        Math.abs(player.z) > 2.65
-      )
-        recipe = "drop";
-      if (this.random() > cfg.decision)
-        recipe = c.speed > 6 ? "block" : "topspin";
-    }
-    if (serve) recipe = "topspin";
+    const recipe: ShotRecipe = c
+      ? chooseCPURecipe(c, this.difficulty, player.z, this.aiZ, this.random())
+      : "topspin";
     const tuning = SHOT_TUNING[recipe],
       charge = serve
         ? 0.15
@@ -919,13 +901,18 @@ export class Match {
           ? 0.85
           : recipe === "block"
             ? 0.05
-            : 0.38;
+            : clamp(cfg.charge + (this.random() - 0.5) * 0.16, 0.12, 0.7);
     const target = clamp(
-      (player.x > 0 ? -0.64 : 0.64) * cfg.placement - (player.vx ?? 0) * 0.06,
+      (this.random() < cfg.centerPreference
+        ? (this.random() - 0.5) * 0.3
+        : (player.x > 0 ? -1 : 1) *
+          (0.38 + this.random() * 0.26) *
+          cfg.placement) -
+        (player.vx ?? 0) * 0.06,
       -0.65,
       0.65,
     );
-    const depth = recipe === "drop" ? 0.32 : this.rally % 3 === 1 ? 1.22 : 0.87;
+    const depth = recipe === "drop" ? 0.32 : 0.75 + this.random() * 0.45;
     return {
       id: Math.round(this.time * 240) + 50000,
       releasedAt: this.time - tuning.startup,

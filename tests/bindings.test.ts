@@ -59,3 +59,29 @@ test("custom assignments survive reload, corrupted/duplicate values cannot disab
     );
   }
 });
+
+test("recognizes the old stock shot profile even when saved under the newer key", () => {
+  const old = {
+    ...defaultBindings,
+    smash: "KeyI",
+    chop: "KeyJ",
+    drop: "KeyK",
+    block: "KeyL",
+    lob: "KeyM",
+    mute: "KeyU",
+  };
+  assert.deepEqual(normalizeBindings(old), defaultBindings);
+  const customMovement = normalizeBindings({
+    ...old,
+    spinTop: "ArrowUp",
+    aimUp: "KeyW",
+  });
+  assert.equal(customMovement.lob, "KeyX");
+  assert.equal(customMovement.smash, "KeyE");
+  assert.equal(customMovement.spinTop, "ArrowUp");
+  assert.equal(customMovement.aimUp, "KeyW");
+  assert.equal(
+    normalizeBindings({ ...defaultBindings, smash: "KeyI" }).smash,
+    "KeyI",
+  );
+});
