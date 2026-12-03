@@ -244,21 +244,6 @@ body {
   right: 10px;
   bottom: 10px;
 }
-.party #meter {
-  height: 8px;
-  width: 160px;
-  position: relative;
-  border-radius: 5px;
-  background: linear-gradient(90deg, #44605c 67%, #8ce5ae 67% 83%, #44605c 83%);
-}
-.party #meter b {
-  position: absolute;
-  left: var(--cursor);
-  height: 14px;
-  top: -3px;
-  width: 3px;
-  background: white;
-}
 .contact-burst {
   position: absolute;
   top: 0;
@@ -288,5 +273,150 @@ body {
   }
   .party #shots button {
     padding: 5px;
+  }
+}
+.party :focus-visible {
+  outline: 2px solid #efc478;
+  outline-offset: 3px;
+}
+.party #customize {
+  margin-top: 20px;
+  border-top: 1px solid #405046;
+  padding-top: 16px;
+}
+.party summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding-block: 6px;
+}
+.party #customize > label {
+  display: block;
+  margin-top: 14px;
+  margin-bottom: 6px;
+}
+.party #target-size {
+  width: 100%;
+  padding: 0;
+  accent-color: #efc478;
+}
+.party #target-size-value {
+  float: right;
+  color: #f7f4e9;
+}
+.party .bind-group {
+  border-bottom: 1px solid #405046;
+  padding-block: 8px;
+}
+.party .bind-group > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 5px;
+}
+.party .bind-group button {
+  min-width: 76px;
+  padding: 8px;
+}
+.party .bind-group button.listening {
+  border-color: #efc478;
+  color: #efc478;
+}
+.party .bind-help,
+.party .bind-status,
+.party #customize p {
+  font-size: 14px;
+}
+.party .bind-status {
+  color: #efc478;
+}
+.party .bind-status:empty {
+  display: none;
+}
+.party .reset-button {
+  margin-top: 16px;
+}
+.party #online-target {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.party #online-target svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px #01071799);
+}
+.party #online-target .outline {
+  stroke: #020b22;
+  stroke-width: 11;
+}
+.party #online-target .track {
+  stroke: #b9d9ef;
+  stroke-width: 4;
+}
+.party #online-target .green {
+  stroke: #a4ff81;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.party #online-target .marker {
+  stroke: #f9fdff;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.party #online-target .icon {
+  display: none;
+  stroke: #effcff;
+  stroke-width: 2;
+}
+.party #online-target[data-icon="crosshair"] .crosshair,
+.party #online-target[data-icon="dot"] .dot,
+.party #online-target[data-icon="diamond"] .diamond,
+.party #online-target[data-icon="ring"] .ring {
+  display: block;
+}
+.party #online-target .dot {
+  fill: #effcff;
+  stroke: #021329;
+  stroke-width: 1.5;
+}
+
+.party #shots button {
+  background: linear-gradient(
+    to top,
+    #73552e var(--charge, 0%),
+    #202c25 var(--charge, 0%)
+  );
+}
+.party #shots button.selected {
+  border-color: #efc478;
+}
+
+.party #connection {
+  color: #c3dccd;
+  font-variant-numeric: tabular-nums;
+}
+.party #connection[data-quality="unstable"],
+.party #connection[data-quality="stalled"] {
+  color: #efc478;
+}
+.party .score small {
+  font-variant-numeric: tabular-nums;
+}
+.party #leave {
+  color: #f4bdad;
+}
+@media (max-width: 650px) {
+  .party header {
+    gap: 10px;
+    padding-inline: 14px;
+  }
+  .party header > span {
+    display: none;
+  }
+  .party #connection {
+    font-size: 12px;
   }
 }

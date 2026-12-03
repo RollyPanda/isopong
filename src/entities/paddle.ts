@@ -1,3 +1,4 @@
+import { surfaceTexture } from "../arena/surface-texture";
 import * as THREE from "three";
 export function createPaddle() {
   const root = new THREE.Group();
@@ -9,6 +10,8 @@ export function createPaddle() {
   const red = new THREE.MeshStandardMaterial({
     color: 0xae1834,
     roughness: 0.87,
+    bumpMap: surfaceTexture(3),
+    bumpScale: 0.0002,
     metalness: 0.02,
   });
   const black = new THREE.MeshStandardMaterial({

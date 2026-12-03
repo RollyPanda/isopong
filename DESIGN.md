@@ -5,6 +5,7 @@ colors:
   arena-blue: "#388dff"
   table-blue: "#103985"
   court-blue: "#102b5b"
+  arena-floor: "#0e2345"
   ghost-body: "#3869ad"
   ghost-rim: "#c0ddff"
   paddle-red: "#ae1834"
@@ -418,3 +419,17 @@ Fixed-length IK (0.325m upper arm, 0.30m forearm), bounded lean and shared physi
 - Don't add bloom to imitate the ghost shader’s luminous contours.
 - Don't present narrow-screen reflow as a complete touch-control experience.
 - Don't promote surface composition or product capabilities into universal visual rules; keep those in their dedicated briefs.
+
+## Controls and private-table target updates
+
+Default keys are Space/E/Q/C/B/X for topspin/smash/chop/drop/block/lob, Z Focus and M sound. Preserve custom assignments through stock-profile migration. Target icon selection (crosshair, dot, diamond, open ring) applies independently of the timing mode. New solo sessions use Option A; saved explicit display preferences remain valid.
+
+Private-table Controls & target uses the existing olive/gold lobby surfaces, native selects and sliders, visible focus outlines and the shared conflict-swapping key editor. The on-court Option A ring stays at the projected aim point in either camera, reads the server contact tolerance and keeps gold charge fill on the shot buttons. It does not alter timing or physics.
+
+## Court depth and multiplayer continuity
+
+Keep the existing teal 2D court, illustrated athletes and blue 3D ghost arena. The 2D camera fits the full rally with slightly closer framing; a cached radial ground shadow, thin table bevel/apron, restrained jersey shading and shaded ball establish depth. Short flight trails fade within 65ms and are suppressed under reduced motion. Court and reticle projection share the same camera.
+
+3D materials use small deterministic relief maps for sports flooring, tabletop and rubber. A low-intensity image-based room environment is created lazily on the first 3D view, while vertical aisle strips and soft fill expose arena structure. Preserve the matte table, luminous ghost silhouettes and red paddle; no bloom, blur or camera shake is added.
+
+The private-table header adds measured RTT and restrained warm degraded-connection feedback. Match options expose Leave table; finished matches expose New table. Paused games show the server-clock reconnect countdown. Bound visual body projection to 80ms of observed velocity and smooth both athletes; essential stroke animations remain present under reduced motion. Preparation/charge and spin are server-observed, with no hidden opponent inputs exposed.

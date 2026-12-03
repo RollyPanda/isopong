@@ -33,11 +33,11 @@ export const FOOTWORK_CONFIG = {
 } as const;
 export const SHOT_KEYS = {
   Space: "topspin",
-  KeyI: "smash",
-  KeyJ: "chop",
-  KeyK: "drop",
-  KeyL: "block",
-  KeyM: "lob",
+  KeyE: "smash",
+  KeyQ: "chop",
+  KeyC: "drop",
+  KeyB: "block",
+  KeyX: "lob",
 } as const;
 export type ShotRecipe = (typeof SHOT_KEYS)[keyof typeof SHOT_KEYS];
 export type ShotVariation =

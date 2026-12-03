@@ -73,3 +73,31 @@ test("both seats get mirrored diagonal returns, identical release grades and con
       }
   }
 });
+
+test("far-side human contact preview honors their selected shot and sends its real window", () => {
+  const duel = new Duel("preview");
+  duel.players[1].stroke.recipe = "block";
+  duel.step();
+  const assessment = duel.match.assessment(1, duel.players[1].frame);
+  assert.equal(assessment.selected, "block");
+  duel.match.lastHitter = 0;
+  const frame = duel.frame(1000);
+  assert.equal(frame.timing.good, assessment.goodTolerance);
+  assert.equal(frame.timing.reachable, assessment.canPrepare);
+});
+
+test("snapshots expose the actual preparation and spin for each human seat", () => {
+  const duel = new Duel("animation");
+  duel.match.phase = "rally";
+  duel.players[1].stroke.recipe = "chop";
+  duel.players[1].stroke.begin(0, "mouse");
+  duel.match.time = 0.35;
+  duel.match.spin = -0.8;
+  duel.match.sideSpin = 0.4;
+  const frame = duel.frame(1000);
+  assert.equal(frame.bodies[1].recipe, "chop");
+  assert.ok(Math.abs(frame.bodies[1].charge - 0.5) < 1e-8);
+  assert.equal(frame.bodies[0].charge, 0);
+  assert.equal(frame.spin, -0.8);
+  assert.equal(frame.sideSpin, 0.4);
+});

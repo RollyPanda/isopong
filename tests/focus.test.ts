@@ -114,11 +114,11 @@ test("availability is replaceable and per-player, per-rally", () => {
 test("dedicated shot keys have distinct physical profiles, with no three-spin selection", () => {
   assert.deepEqual(Object.keys(SHOT_KEYS), [
     "Space",
-    "KeyI",
-    "KeyJ",
-    "KeyK",
-    "KeyL",
-    "KeyM",
+    "KeyE",
+    "KeyQ",
+    "KeyC",
+    "KeyB",
+    "KeyX",
   ]);
   const control = new StrokeControl(),
     origin = { x: 0, y: 1.3, z: 2 };

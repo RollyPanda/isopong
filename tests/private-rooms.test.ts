@@ -9,13 +9,19 @@ function table() {
   const service = new Rooms(() => now);
   function socket() {
     const messages: any[] = [];
+    const closes: { code: number; reason: string }[] = [];
     const ws = {
       readyState: 1,
       send: (data: string) => messages.push(JSON.parse(data)),
-      close() {},
+      close(code: number, reason: string) {
+        closes.push({ code, reason });
+        Object.assign(ws, { readyState: 2 });
+      },
     } as unknown as WebSocket;
     return {
       messages,
+      closes,
+      backlog: (bytes: number) => Object.assign(ws, { bufferedAmount: bytes }),
       send: (type: string, fields = {}) =>
         service.message(ws, { type, v: VERSION, ...fields }),
       disconnect: () => service.disconnect(ws),
@@ -171,4 +177,33 @@ test("disconnect at deuce retains the completed score and correct server", () =>
   assert.equal(replay.phase, "ready");
   assert.deepEqual(replay.score, deuce.score);
   assert.equal(replay.server, deuce.server);
+});
+
+test("slow recipients cannot accumulate an unbounded snapshot queue", () => {
+  const { a, b, tick } = table();
+  a.send("ready");
+  b.send("ready");
+  tick(40);
+  a.backlog(300000);
+  const count = a.messages.length;
+  tick(100);
+  assert.deepEqual(a.closes, [{ code: 1013, reason: "Connection too slow" }]);
+  assert.equal(a.messages.length, count);
+  assert.equal(b.last("frame").phase, "ready");
+});
+
+test("a valid token reclaims a half-open seat and isolates the replaced socket", () => {
+  const { a, b, code, token, socket, tick } = table();
+  a.send("ready");
+  b.send("ready");
+  tick(40);
+  const replacement = socket();
+  replacement.send("resume", { code, token });
+  assert.match(a.last("closed").reason, /another tab/);
+  assert.equal(replacement.last("seat").side, 0);
+  assert.equal(b.last("room").status, "playing");
+  a.disconnect();
+  assert.equal(b.last("room").status, "playing");
+  replacement.disconnect();
+  assert.equal(b.last("room").winner, 1);
 });

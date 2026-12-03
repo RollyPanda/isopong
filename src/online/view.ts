@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { createRendering } from "../core/rendering";
 import { CourtView } from "../arena/court-view";
 import { createArena } from "../arena/arena";
+import { createBallEffects } from "../game/ball-effects";
+import { bodyPosition } from "./network";
 import { createBall } from "../entities/ball";
 import { createPaddle } from "../entities/paddle";
 import { createCharacter } from "../characters/character";
@@ -17,7 +19,8 @@ import type { Side, MatchEvent } from "../game/match";
 import type { ShotRecipe } from "../game/balance";
 
 export function createCourt(container: HTMLElement) {
-  const { renderer, surface, scene, camera } = createRendering(container),
+  const { renderer, surface, scene, camera, prepare3D } =
+      createRendering(container),
     court = new CourtView(container);
   createArena(scene);
   const player = createCharacter(true),
@@ -29,12 +32,14 @@ export function createCourt(container: HTMLElement) {
   opponent.arms.right.wrist.add(paddles[1]);
   const trails = [new PaddleTrail(scene), new PaddleTrail(scene)] as const;
   const ball = createBall();
+  const effects = createBallEffects(scene);
   scene.add(ball);
   const aim = new THREE.Mesh(
     new THREE.RingGeometry(0.051, 0.067, 24),
     new THREE.MeshBasicMaterial({ color: 0xa9eedf, side: THREE.DoubleSide }),
   );
   aim.rotation.x = -Math.PI / 2;
+  aim.visible = false;
   scene.add(aim);
   const bounce = new THREE.Mesh(),
     path = new THREE.Line();
@@ -44,11 +49,18 @@ export function createCourt(container: HTMLElement) {
   const impacts: (MatchEvent & { at: number })[] = [];
   let flat = true,
     last = performance.now(),
-    predX = 0,
-    predZ = 0;
+    initialized = false,
+    lastRally = -1;
   return {
+    reset() {
+      initialized = false;
+      lastRally = -1;
+      impacts.length = 0;
+      effects.update(ball.position, false);
+    },
     setView(view: string) {
       flat = view !== "3d" || !renderer;
+      if (!flat) prepare3D();
       court.canvas.hidden = !flat;
       surface.hidden = flat;
       return flat ? "2d" : "3d";
@@ -64,8 +76,6 @@ export function createCourt(container: HTMLElement) {
       advance: number,
       charge: number,
       selection: ShotRecipe,
-      dx: number,
-      dz: number,
       yaw: number,
       pitch: number,
       reduced: boolean,
@@ -83,24 +93,21 @@ export function createCourt(container: HTMLElement) {
         .lerp(tmp.set(s * b.x, b.y, s * b.z), k % 1);
       const me = f.bodies[seat],
         them = f.bodies[1 - seat];
-      // Immediate local motion blends onto the next authoritative foot position.
-      const blend = 1 - Math.exp(-dt * 22);
-      predX += (dx * 0.11 - predX) * blend;
-      predZ += (dz * 0.11 - predZ) * blend;
-      player.root.position.x = me.x * s + predX;
-      player.root.position.z = me.z * s + predZ;
-      opponent.root.position.x = THREE.MathUtils.damp(
-        opponent.root.position.x,
-        (them.x + them.vx * Math.min(0.08, advance)) * s,
-        22,
-        dt,
-      );
-      opponent.root.position.z = THREE.MathUtils.damp(
-        opponent.root.position.z,
-        (them.z + them.vz * Math.min(0.08, advance)) * s,
-        22,
-        dt,
-      );
+      const local = bodyPosition(me, advance),
+        remote = bodyPosition(them, advance);
+      const blend = initialized ? 1 - Math.exp(-dt * 24) : 1;
+      player.root.position.x += (local.x * s - player.root.position.x) * blend;
+      player.root.position.z += (local.z * s - player.root.position.z) * blend;
+      opponent.root.position.x +=
+        (remote.x * s - opponent.root.position.x) * blend;
+      opponent.root.position.z +=
+        (remote.z * s - opponent.root.position.z) * blend;
+      initialized = true;
+      if (lastRally !== f.rally) {
+        effects.update(ball.position, false);
+        impacts.length = 0;
+        lastRally = f.rally;
+      }
       const phases = [0, 1].map((i) =>
         impacts[i] ? Math.min(1, (t - impacts[i].at) / 0.34) : 1,
       );
@@ -119,16 +126,27 @@ export function createCourt(container: HTMLElement) {
             ? "topspin-loop"
             : selection
           : impacts[0]?.strokeType,
+        { x: me.vx * s, z: me.vz * s },
       );
       animateOpponent(
         opponent,
         t,
         reduced,
         player.root.position,
-        impacts[1]?.spin,
-        phases[1],
-        0.5,
-        impacts[1]?.strokeType,
+        them.charge > 0
+          ? them.recipe === "chop" || them.recipe === "drop"
+            ? "backspin"
+            : "topspin"
+          : impacts[1]?.spin,
+        them.charge > 0 ? -0.22 : phases[1],
+        0.5 + them.charge * 0.3,
+        them.charge > 0
+          ? them.recipe === "topspin"
+            ? "topspin-loop"
+            : them.recipe
+          : impacts[1]?.strokeType,
+        them.vx * s,
+        them.vz * s,
       );
       for (const [i, c] of [player, opponent].entries()) {
         if (phases[i] < 1)
@@ -158,6 +176,19 @@ export function createCourt(container: HTMLElement) {
         -THREE.MathUtils.clamp(0.78 + (pitch + 0.42) * 2.35, 0.26, 1.27),
       );
       ball.visible = ["ready", "rally", "toss"].includes(f.phase);
+      if (!reduced) {
+        const direction = Math.sign((b.z - a.z) * s);
+        ball.rotation.x += direction * f.spin * 220 * dt;
+        ball.rotation.y += f.sideSpin * 160 * dt;
+      }
+      effects.update(
+        ball.position,
+        !flat && (f.phase === "rally" || f.phase === "toss"),
+        reduced ? 0 : f.spin,
+        f.time + advance,
+        !reduced,
+      );
+
       camera.position.set(
         player.root.position.x,
         1.57,
@@ -181,8 +212,16 @@ export function createCourt(container: HTMLElement) {
           path,
           paddleTrails: trails,
           realTime: t,
+          reducedMotion: reduced,
+          ballSpin: f.spin,
         });
       else renderer?.render(scene, camera);
+      tmp.copy(aim.position).project(flat ? court.camera : camera);
+      return {
+        x: ((tmp.x + 1) * innerWidth) / 2,
+        y: ((1 - tmp.y) * innerHeight) / 2,
+        visible: tmp.z >= -1 && tmp.z <= 1,
+      };
     },
   };
 }

@@ -185,6 +185,7 @@ export class Duel {
       m.phase === "rally"
         ? m.releaseIn(this.players[receiver].frame, 0, receiver)
         : null;
+    const assessment = m.assessment(receiver, this.players[receiver].frame);
     const future = [{ ...m.position }];
     if (m.phase === "rally" || m.phase === "toss") {
       const f = {
@@ -220,15 +221,23 @@ export class Duel {
       server: m.server,
       winner: m.winner,
       count: m.rally,
-      bodies: this.players.map(({ frame: f }) => ({
+      bodies: this.players.map(({ frame: f, stroke }) => ({
         x: f.x,
         z: f.z,
         vx: f.vx ?? 0,
         vz: f.vz ?? 0,
+        recipe: stroke.recipe,
+        charge: stroke.chargeLevel(m.time),
       })),
       ball: { ...m.position },
+      spin: m.spin,
+      sideSpin: m.sideSpin,
       future,
       contactAt: cue === null ? null : m.time + cue,
+      timing: {
+        good: assessment.goodTolerance,
+        reachable: assessment.canPrepare,
+      },
       lastHitter: m.lastHitter,
       reason: m.pointText,
       events: this.events.splice(0),

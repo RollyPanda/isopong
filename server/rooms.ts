@@ -37,7 +37,13 @@ type Room = {
   maxTickMs: number;
 };
 function send(ws: WebSocket | null, message: unknown) {
-  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+  if (ws?.readyState !== WebSocket.OPEN) return;
+  // A suspended/slow receiver must not retain an unbounded snapshot queue.
+  if (ws.bufferedAmount > 256 * 1024) {
+    ws.close(1013, "Connection too slow");
+    return;
+  }
+  ws.send(JSON.stringify(message));
 }
 export class Rooms {
   private rooms = new Map<string, Room>();
@@ -180,8 +186,18 @@ export class Rooms {
         const index = r.seats.findIndex((s) => s && s.token === msg.token);
         if (index < 0) return error("This seat could not be restored.");
         side = index as Side;
-        if (r.seats[side]?.socket)
-          return error("This seat is already connected.");
+        const previous = r.seats[side]?.socket;
+        if (previous) {
+          // A valid seat token can reclaim a half-open connection immediately.
+          // Detach the old socket first, so it can never submit duplicate inputs
+          // or disconnect the replacement. Normal interruption limits still apply.
+          this.disconnect(previous);
+          send(previous, {
+            type: "closed",
+            reason: "This seat reconnected in another tab.",
+          });
+          previous.close(1000, "Seat reconnected");
+        }
         if (r.status === "paused" && now >= (r.deadline ?? Infinity))
           this.finish(r, (1 - side) as Side, "Reconnect time expired");
       } else if (r.seats[1] || r.status !== "waiting")

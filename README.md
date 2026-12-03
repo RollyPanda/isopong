@@ -12,9 +12,9 @@ A browser table tennis game with first-person and fixed 2D court views built wit
 
 ## Private 1v1 alpha
 
-Open `/party`, choose **Challenge a friend**, and send the link or six-character code. Both players choose **Ready to play**. Each can select their own camera and use their saved shot bindings. A refreshed tab has 30 seconds to reclaim its seat and replay the interrupted point. Each seat gets one interruption per match.
+Open `/party`, choose **Challenge a friend**, and send the link or six-character code. Both players choose **Ready to play**. Each can select their own camera and use their saved shot bindings. A refreshed tab has 30 seconds to reclaim its seat and replay the interrupted point. Each seat gets one interruption per match. A valid seat token can reclaim a half-open socket immediately; the replaced socket cannot submit inputs or disconnect its replacement. Leave table is available in match options, and finished matches offer New table.
 
-For local development, run `npm run party:server` and `npm run dev` in separate terminals. The Vite proxy forwards the private WebSocket to port 3031. The Vercel deployment uses `POST /api/party` to locate or start a regional Node worker on Vercel Sandbox. The worker owns all private rooms in memory, advances the shared match at 240 Hz and sends snapshots at about 30 Hz. A 105 ms input buffer and short server-generated trajectories align release cues across ordinary network delays. The alpha worker has a 45-minute session limit. A worker restart voids unfinished tables. To disable the bootstrap, deploy with `ISOPONG_PRIVATE_ALPHA=off`.
+For local development, run `npm run party:server` and `npm run dev` in separate terminals. The Vite proxy forwards the private WebSocket to port 3031. The Vercel deployment uses `POST /api/party` to locate or start a regional Node worker on Vercel Sandbox. The worker owns all private rooms in memory, advances the shared match at 240 Hz and sends snapshots at about 30 Hz. A 105 ms input buffer and short server-generated trajectories align release cues across ordinary network delays. The header reports measured RTT and flags unstable or stalled updates. A watchdog begins reconnecting after eight seconds without updates, without waiting for a dead socket’s close handshake. The paused-table screen shows the real reconnect countdown. Connection attempts time out rather than leaving the invitation stuck. Failed invitations return to the join form, and refresh/drop recovery retries the seat reservation. The alpha worker has a 45-minute session limit. A worker restart voids unfinished tables. To disable the bootstrap, deploy with `ISOPONG_PRIVATE_ALPHA=off`.
 
 ## Controls
 
@@ -22,7 +22,7 @@ For local development, run `npm run party:server` and `npm run dev` in separate 
 | --- | --- |
 | Space between points | One-press serve |
 | Space during a rally | Topspin |
-| I / J / K / L / M | Smash / chop / drop / block / lob |
+| E / Q / C / B / X | Smash / chop / drop / block / lob |
 | Hold any shot key, release | Prepare, charge, then strike |
 | LMB | Quick return; hold/release for charged selected stroke |
 | RMB | Defensive chop |
@@ -32,7 +32,7 @@ For local development, run `npm run party:server` and `npm run dev` in separate 
 | W / A / S / D | Forward / left / back / right in Manual or Assisted, with the same directions adding spin |
 | P / N / R | Practice switch / new match or practice reset / reset view |
 | Esc / H / F3 | Pause / settings and help / diagnostics |
-| U / F | Sound / actual FPS |
+| M / F | Sound / actual FPS |
 
 Settings has Match, Keybinds and Target tabs. Camera, control bindings and display preferences save on this device. The target shows the held spin keys and intended direction. Opposing inputs cancel per axis, and releasing all spin keys restores the selected stroke’s normal spin.
 
@@ -40,13 +40,15 @@ The six on-screen shot buttons also support hold/release. Automatic forehand/bac
 
 ## Timing and physical shot quality
 
-The default is a target-rooted curved release meter based on the supplied sports-meter reference. Idle aiming shows only a small crosshair (or optional dot) on the opponent's table. Hold a shot key to expand a tapered curve upward; its white fill tracks the real optimal-release countdown. Release with the fill edge in the green section near the cap for PERFECT timing. Slightly outside green can still be GOOD; early/late/miss feedback follows the existing evaluator. No green window is offered for an unreachable contact.
+The default is **Integrated target reticle (Option A)**, which places an aim icon, timing ring and contextual green GOOD release zone together on the opponent's table. Release as the white marker enters green. Keybinds can be reassigned or restored from Settings → Keybinds, or Controls & target on a private table. Assigning an occupied key swaps assignments. The previous stock I/J/K/L/M + U profile migrates back to E/Q/C/B/X + M while preserving deliberate custom overrides.
 
-Green now visualizes the actual contextual PERFECT tolerance, not the broader GOOD tolerance used by Option A. The monotonic presentation mapping makes that real window legible near the cap without changing its duration. Block usually has a larger zone than smash; pressure, balance, recovery and shot compatibility retain their existing effect. The marker can pass above the cap and turn warm when late, so a saturated fill cannot falsely look like a valid green release.
+Target icon choices are crosshair, dot, diamond and open ring, independent of the timing style. Size is adjustable from 50–200%. Icon and size preferences are shared between solo and private play. Private games use the Option A display, with the green zone supplied by the authoritative contact assessment. Shot-button fill shows charge separately. Existing explicit solo timing-style preferences are preserved.
+
+The curved target-rooted meter remains selectable. Hold a shot key to expand its tapered curve upward; white fill tracks the optimal-release countdown. Release with the fill edge in green near the cap for PERFECT timing. Green now visualizes the actual contextual PERFECT tolerance, not the broader GOOD tolerance used by Option A. The monotonic presentation mapping makes that real window legible near the cap without changing its duration. Block usually has a larger zone than smash; pressure, balance, recovery and shot compatibility retain their existing effect. The marker can pass above the cap and turn warm when late, so a saturated fill cannot falsely look like a valid green release.
 
 The exact release position freezes briefly (0.26 real seconds), with restrained target/meter feedback labeled TIMING, then the curve collapses back to the precise target. Cancel also collapses it. Charge is a separate compact gold gauge below the target; the main white fill is never charge. Perfect timing does not guarantee placement or a point. The gold modeled-landing estimate remains a well-timed-current-contact estimate refreshed every80ms, not certainty.
 
-Both direct-above and side-attached placements were exercised in CPU rallies. The default side variant uses a thin root connection and a64px reference offset to the right (-6px vertically) to reduce central opponent obstruction. The curve is200px high at1080p and scales in screen space, independent of target distance. Settings offers Curved (default), the previous Option A ring, Adjacent meter, and Previous approach circles; size50–200%, opacity35–100%, fine horizontal/vertical offsets, direct/side placement and idle crosshair/dot. Comparison circles retain their three position modes and90/270px hit/initialapproach diameters at1080p.
+Both direct-above and side-attached placements were exercised in CPU rallies. The default side variant uses a thin root connection and a64px reference offset to the right (-6px vertically) to reduce central opponent obstruction. The curve is200px high at1080p and scales in screen space, independent of target distance. Settings offers the Option A ring (default), Curved, Adjacent meter, and Previous approach circles; size50–200%, opacity35–100%, fine horizontal/vertical offsets, direct/side placement and crosshair/dot/diamond/open-ring icons. Comparison circles retain their three position modes and90/270px hit/initialapproach diameters at1080p.
 
 During Focus the same target and curve remain in place. Mint fill shows remaining real-time aiming duration with a click/countdown label; timing has already been evaluated, so Focus does not introduce a second release requirement. Reduced motion makes expansion/collapse immediate. All physics, contact tolerances, six-shot balance, footwork and Focus availability remain unchanged.
 
@@ -88,7 +90,7 @@ The Training disclosure is closed by default. It exposes CPU rally, slow neutral
 
 113 automated tests cover force integration, collisions, launch solving, scoring/deuce/serve/matches, input ownership/repeats and six-key charging, contextual shot selection and limits, persistent movement/recovery, fixed IK, high-resolution timing across 30/60/120/144Hz, reproducible feeds, short-drop positioning, and full CPU Focus rallies with early confirmation and timeout. Browser checks cover charged timed returns, armed Focus/CPU return, short-ball chop, settings/movement modes, curved/direct/side and comparison modes, mouse/arrow target motion, idle/expanded/collapsing states, size/opacity/offset controls, charge separation, frozen release/perfect feedback, curved Focus, 1080p/default/narrow HUD and an empty error console.
 
-This is a desktop mouse/keyboard prototype. Narrow layouts scroll the single shot strip; touch gameplay is not a supported control scheme. Multiplayer, earned Focus meters, recorded assets and progression are not implemented. Longer human playtests are still needed for timing difficulty, CPU difficulty, reach/recovery balance and repeated smash/drop tactics.
+This is a desktop mouse/keyboard prototype. Narrow layouts scroll the single shot strip; touch gameplay is not a supported control scheme. Public matchmaking, networked Focus, earned Focus meters, recorded assets and progression are not implemented. Longer human playtests are still needed for timing difficulty, CPU difficulty, reach/recovery balance and repeated smash/drop tactics.
 
 ## Source map
 
@@ -105,3 +107,17 @@ This is a desktop mouse/keyboard prototype. Narrow layouts scroll the single sho
 - `src/ui/stroke-hud.ts`, `timing-indicator.ts`, `focus-hud.ts`, `training.ts`: command strip, comparison circles, Focus and optional instruments.
 
 Curved-meter browser testing produced PERFECT returns (-11 to -15ms), CPU responses, successful Focus activation/timeout and a sampled60FPS counter. The idle view is cleaner than the persistent ring and the side placement leaves more central opponent detail visible in the sampled shots. Sustained human preference over the alternatives remains a playtest question. Large custom sizes/offsets can cover more of the playfield.
+
+## Multiplayer validation
+
+`npm test` includes real WebSocket clients against the same server factory used by the bundled worker: create/join/ready, third-seat rejection, serving, shared scoring, disconnect/rejoin and forfeiting. To exercise an existing **preview** worker, run `ISOPONG_TEST_SOCKET=wss://<preview-worker>/play node --experimental-strip-types --test tests/private-socket.test.ts`. This creates a disposable test table. The separate deterministic duel tests cover mirrored releases at 30/80/150 ms RTT and duplicate-input protection.
+
+Use the existing Vercel project `iso-pong/rally-table-tennis` and its GitHub branch/PR previews; no second hosting project is required.
+
+## Court rendering
+
+Both solo and private matches share the upgraded court renderers. The 2D court has a closer framing, soft table grounding, a shaded table apron, jersey shading, a shaded ball and a short fading flight trail. The 3D arena has deterministic table/floor/rubber surface relief, aisle lights, softer fill lighting and image-based material lighting initialized only when 3D is first shown. No external image assets or postprocessing passes are required.
+
+Private play now renders bounded, smoothed server-observed body movement and visible opponent preparation/charge. Ball spin, grounding shadows and flight trails use the authoritative snapshot. Reduced motion suppresses flight trails and extra effects while retaining the essential stroke animation. Physics and release-quality calculations are unchanged by the rendering updates.
+
+Additional checks cover measured connection health, bounded visual body projection, slow-recipient backpressure, both players’ preparation/spin snapshots and real-socket half-open seat reclamation. Browser fault testing suspended the local room worker, verified watchdog-triggered recovery and resumed the same invitation after the worker returned. The existing Vercel preview still requires authentication for hosted runtime testing.

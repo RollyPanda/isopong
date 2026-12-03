@@ -2374,15 +2374,30 @@ button {
 .target-timing-reticle[data-style="curved"] .target-aim-cross {
   stroke-width: 1.8;
 }
-.target-timing-reticle[data-style="curved"].curved-idle[data-idle="dot"]
-  .target-aim-outline,
-.target-timing-reticle[data-style="curved"].curved-idle[data-idle="dot"]
-  .target-aim-cross {
+/* Icon selection is independent of timing style and contact phase. */
+.target-aim-diamond,
+.target-aim-open-ring {
+  display: none;
+  stroke: #effcff;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 2px #021329);
+}
+.target-timing-reticle:not([data-idle="crosshair"]) .target-aim-outline,
+.target-timing-reticle:not([data-idle="crosshair"]) .target-aim-cross {
   display: none;
 }
-.target-timing-reticle[data-style="curved"].curved-idle[data-idle="dot"]
-  .target-aim-dot {
-  r: 2.5;
+.target-timing-reticle[data-idle="dot"] .target-aim-dot {
+  r: 3;
+  stroke: #021329;
+  stroke-width: 1.5;
+}
+.target-timing-reticle[data-idle="diamond"] .target-aim-diamond,
+.target-timing-reticle[data-idle="ring"] .target-aim-open-ring {
+  display: block;
+}
+.target-timing-reticle[data-idle="diamond"] .target-aim-dot,
+.target-timing-reticle[data-idle="ring"] .target-aim-dot {
+  display: none;
 }
 .target-timing-reticle[data-style="curved"].curved-perfect-release
   .target-aim-cross {
@@ -2704,7 +2719,15 @@ dialog.settings::backdrop {
   }
 }
 
-.return-lobby { color: #c4dcf1; font: 600 12px Inter,Arial,sans-serif; text-decoration:none; padding:5px; }
+.return-lobby {
+  color: #c4dcf1;
+  font:
+    600 12px Inter,
+    Arial,
+    sans-serif;
+  text-decoration: none;
+  padding: 5px;
+}
 
 .contact-burst {
   position: absolute;
