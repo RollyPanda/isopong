@@ -1,4 +1,3 @@
-import type { PaddleTrail } from "../game/paddle-trail";
 import * as THREE from "three";
 import { TABLE } from "../core/config";
 import type { Character } from "../characters/character";
@@ -16,7 +15,6 @@ interface CourtFrame {
   aim: THREE.Mesh;
   bounce: THREE.Mesh;
   path: THREE.Line;
-  paddleTrails: readonly [PaddleTrail, PaddleTrail];
   realTime: number;
   reducedMotion?: boolean;
   ballSpin?: number;
@@ -34,7 +32,6 @@ export class CourtView {
   private w = 0;
   private h = 0;
   private dpr = 1;
-  private ballHistory: { x: number; y: number; z: number; at: number }[] = [];
 
   constructor(container: HTMLElement) {
     this.canvas.className = "court-canvas";
@@ -65,7 +62,6 @@ export class CourtView {
     this.camera.top = this.center / this.unit;
     this.camera.bottom = (this.center - this.h) / this.unit;
     this.camera.updateProjectionMatrix();
-    this.ballHistory.length = 0;
     this.paintFloor();
   }
   private point(x: number, y: number, z: number): Point {
@@ -383,33 +379,12 @@ export class CourtView {
       u * 0.021,
     );
   }
-  private paddleTrail(trail: PaddleTrail, now: number) {
-    const c = this.ctx;
-    c.save();
-    c.fillStyle = trail.style.color;
-    for (let i = 1; i < trail.samples.length; i++) {
-      const a = trail.samples[i - 1],
-        b = trail.samples[i];
-      const points = [a.top, a.bottom, b.bottom, b.top].map((p) => this.at(p));
-      c.globalAlpha =
-        trail.style.opacity *
-        Math.pow(Math.max(0, 1 - (now - a.at) / trail.style.lifetime), 1.5);
-      c.beginPath();
-      points.forEach((p, index) =>
-        index ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y),
-      );
-      c.closePath();
-      c.fill();
-    }
-    c.restore();
-  }
   draw(f: CourtFrame) {
     const c = this.ctx,
       u = this.unit;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(this.floor, 0, 0);
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.paddleTrail(f.paddleTrails[1], f.realTime);
     this.athlete(f.opponent, false);
     this.table();
     for (const [mesh, color] of [
@@ -450,39 +425,10 @@ export class CourtView {
         "#071b3270",
       );
     }
-    this.paddleTrail(f.paddleTrails[0], f.realTime);
     this.athlete(f.player, true);
     if (f.ballVisible) {
       const p = this.at(f.ball),
         radius = Math.max(3.8, 0.037 * u);
-      const previous = this.ballHistory[0];
-      if (
-        previous &&
-        (f.realTime < previous.at ||
-          Math.hypot(
-            f.ball.x - previous.x,
-            f.ball.y - previous.y,
-            f.ball.z - previous.z,
-          ) > 0.8)
-      )
-        this.ballHistory.length = 0;
-      this.ballHistory = this.ballHistory
-        .filter((sample) => f.realTime - sample.at < 0.065)
-        .slice(0, 7);
-      if (!f.reducedMotion) {
-        c.save();
-        c.lineCap = "round";
-        const tint = (f.ballSpin ?? 0) < -0.14 ? "#f2c484" : "#b8e7f5";
-        for (let i = this.ballHistory.length - 1; i >= 0; i--) {
-          const sample = this.ballHistory[i],
-            point = this.at(sample);
-          c.globalAlpha =
-            Math.max(0, 1 - (f.realTime - sample.at) / 0.065) * 0.3;
-          this.line(c, point, p, tint, radius * (0.5 + 0.5 / (i + 1)));
-        }
-        c.restore();
-      }
-      this.ballHistory.unshift({ ...f.ball, at: f.realTime });
       const light = c.createRadialGradient(
         p.x - radius * 0.3,
         p.y - radius * 0.4,
@@ -499,8 +445,6 @@ export class CourtView {
       c.arc(p.x, p.y, radius, 0, Math.PI * 2);
       c.fillStyle = light;
       c.fill();
-    } else {
-      this.ballHistory.length = 0;
     }
   }
 }

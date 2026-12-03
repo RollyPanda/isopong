@@ -1,5 +1,3 @@
-import { ContactBurst } from "./ui/contact-burst";
-import { PaddleTrail } from "./game/paddle-trail";
 import { devSettings } from "./game/dev-settings";
 import { CourtView } from "./arena/court-view";
 import { SpinIndicator } from "./ui/spin-indicator";
@@ -72,11 +70,6 @@ try {
   const ball = createBall();
   scene.add(ball);
   const effects = createBallEffects(scene);
-  const burst = new ContactBurst(hud.root);
-  const paddleTrails = [
-    new PaddleTrail(scene),
-    new PaddleTrail(scene),
-  ] as const;
   const aimRing = new THREE.Mesh(
     new THREE.RingGeometry(0.055, 0.073, 32),
     new THREE.MeshBasicMaterial({
@@ -140,7 +133,6 @@ try {
     seenContact = -1,
     seenRenderContact = -1,
     previousAiZ = match.aiZ,
-    impactAt = -10,
     previousAiX = match.aiX;
   let inputRate = 1;
   const eventTime = (stamp?: number) =>
@@ -154,8 +146,6 @@ try {
   const newMatch = () => {
     match.practice = state.practice;
     match.newMatch();
-    burst.clear();
-    impactAt = -10;
     controller.reset();
     stroke.cancel();
     frame.stroke = null;
@@ -196,8 +186,6 @@ try {
     state.mode = active ? "active" : "paused";
     if (!active) {
       stroke.cancelCharge();
-      burst.clear();
-      impactAt = -10;
     } else resumeDelay = match.phase === "rally" ? 0.35 : 0;
     hud.setLocked(active);
   };
@@ -686,23 +674,6 @@ try {
     // Contact is solved before rendering the stroke so reversal and visible bat arrival share a frame.
     player.root.updateMatrixWorld(true);
     opponent.root.updateMatrixWorld(true);
-    const showPaddleTrails =
-      input.active &&
-      !state.reducedMotion &&
-      (match.phase === "rally" || match.phase === "toss");
-    paddleTrails[0].update(
-      paddle,
-      realTime,
-      (playerContact && contactAge < 0.23) ||
-        (stroke.charging && cue !== null && cue < 0.065 && cue > 0),
-      showPaddleTrails,
-    );
-    paddleTrails[1].update(
-      opponentPaddle,
-      realTime,
-      opponentContact && contactAge < 0.23,
-      showPaddleTrails,
-    );
     if (playerContact && contact.at !== seenContact) {
       seenContact = contact.at;
       paddleWorld.set(0, 0.205, 0.004);
@@ -754,9 +725,6 @@ try {
     effects.update(
       ball.position,
       match.phase === "rally" || match.phase === "toss" || match.netRebound,
-      match.spin,
-      match.time,
-      !state.reducedMotion,
     );
     if (match.contact?.focusId === focus.command?.activationId)
       focus.contactCompleted();
@@ -874,13 +842,6 @@ try {
     );
     const events = match.drainEvents();
     audio.playEvents(events);
-    for (const event of events)
-      if (event.kind === "paddle") {
-        if (!state.reducedMotion) burst.hit(event, realTime);
-        if (event.side === 0) {
-          impactAt = realTime;
-        }
-      }
     if (
       ["point", "game", "match", "ready"].includes(match.phase) &&
       stroke.charging
@@ -1065,13 +1026,6 @@ try {
             : match.lastAssessment[0],
       },
     );
-    if (!state.reducedMotion && realTime - impactAt < 0.09)
-      camera.rotation.x += Math.exp(-(realTime - impactAt) * 45) * 0.0015;
-    burst.draw(
-      realTime,
-      activeCamera,
-      input.active && !state.reducedMotion && match.phase === "rally",
-    );
     if (contact) seenRenderContact = contact.at;
     court.canvas.hidden = !inCourt;
     if (inCourt)
@@ -1083,7 +1037,6 @@ try {
         aim: aimRing,
         bounce: predictionRing,
         path: pathLine,
-        paddleTrails,
         realTime,
         reducedMotion: state.reducedMotion,
         ballSpin: match.spin,

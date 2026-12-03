@@ -15,17 +15,7 @@ const event = (
 });
 const energy = (data: Float32Array) => data.reduce((n, v) => n + v * v, 0);
 test("every game sound renders finite audible PCM without clipping", () => {
-  for (const kind of [
-    "paddle",
-    "bounce",
-    "net",
-    "whiff",
-    "point",
-    "let",
-    "game",
-    "match",
-    "focus",
-  ] as const) {
+  for (const kind of ["paddle", "bounce", "net", "whiff"] as const) {
     const s = synthesizeSound(event(kind), 24000);
     assert.ok(s.length > 1000);
     assert.ok(energy(s) > 0.001, kind);
@@ -45,23 +35,31 @@ test("power changes impact energy, and backspin changes the contact texture", ()
   assert.ok(energy(hard) > energy(soft) * 1.4);
   assert.notDeepEqual(cut, drive);
 });
-test("paddle and table contacts have different waveforms; victories have a longer tail", () => {
-  const paddle = synthesizeSound(event("paddle")),
-    table = synthesizeSound(event("bounce")),
-    win = synthesizeSound(event("match"));
+test("paddle, table, and net have distinct acoustic signatures", () => {
+  const paddle = synthesizeSound(event("paddle"));
+  const table = synthesizeSound(event("bounce"));
+  const net = synthesizeSound(event("net"));
   assert.notDeepEqual(paddle, table);
-  assert.ok(win.length > paddle.length * 4);
-  assert.ok(energy(win.subarray(12000)) > 0.1);
+  assert.ok(energy(net) < energy(table));
 });
-
-test("clean returns build a capped musical phrase and perfect timing changes its attack", () => {
-  const hit = (run: number, perfect = false, side: 0 | 1 = 0) =>
-    synthesizeSound(
-      event("paddle", { cleanRun: run, perfectReturn: perfect, side }),
-    );
-  assert.notDeepEqual(hit(0), hit(1));
-  assert.notDeepEqual(hit(1), hit(2));
-  assert.notDeepEqual(hit(1), hit(1, true));
-  assert.deepEqual(hit(4), hit(12));
-  assert.deepEqual(hit(0, false, 1), hit(3, false, 1));
+test("contact energy follows pace and acoustic tails settle quickly", () => {
+  const slow = synthesizeSound(event("bounce", { speed: 2 }));
+  const fast = synthesizeSound(event("bounce", { speed: 12 }));
+  assert.ok(energy(fast) > energy(slow) * 1.8);
+  for (const kind of ["paddle", "bounce"] as const) {
+    const data = synthesizeSound(event(kind), 48000);
+    assert.ok(energy(data.subarray(2400)) < energy(data) * 0.005);
+  }
+});
+test("score, Focus, and timing quality never add musical or artificial contact sounds", () => {
+  for (const kind of ["point", "game", "match", "let", "focus"] as const)
+    assert.equal(energy(synthesizeSound(event(kind))), 0);
+  const hit = (run: number, perfect = false) =>
+    synthesizeSound(event("paddle", { cleanRun: run, perfectReturn: perfect }));
+  assert.deepEqual(hit(0), hit(1));
+  assert.deepEqual(hit(1), hit(12, true));
+  assert.deepEqual(
+    synthesizeSound(event("paddle", { quality: 0.2 })),
+    synthesizeSound(event("paddle", { quality: 1 })),
+  );
 });
