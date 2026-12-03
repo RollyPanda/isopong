@@ -1,3 +1,4 @@
+import { APP_VERSION } from "../core/version";
 import { createDevControls } from "./dev-controls";
 import { loadBindings, keyName, type Action } from "../player/bindings";
 import { createKeybindMenu } from "./keybind-menu";
@@ -33,7 +34,7 @@ export class HUD {
     this.root.className = "hud";
     this.root.innerHTML = `
       <header class="topbar">
-        <div class="brand" aria-label="RALLY"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M3 27 17 5h6L9 27ZM14 22 25 5h5L19 22Z"/></svg><span>RALLY</span><small>/ PingPong FPS</small><span class="version">1.5.0</span></div>
+        <div class="brand" aria-label="RALLY"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M3 27 17 5h6L9 27ZM14 22 25 5h5L19 22Z"/></svg><span>RALLY</span><small>/ PingPong FPS</small><span class="version">${APP_VERSION}</span></div>
         <div class="scoreboard" aria-label="Score: You zero, opponent zero">
           <div class="score-side score-blue"><div class="competitor blue"><span>YOU</span><span class="serve-dot" title="Your serve"></span></div><strong id="player-score">0</strong></div>
           <div class="match"><span id="game-label">GAME 1</span><small id="sets-label">BEST OF 3</small><div class="set-progress" aria-hidden="true"><i></i><i></i><i></i></div></div>

@@ -1,0 +1,18 @@
+.game-version-watermark {
+  position: fixed;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(3px, env(safe-area-inset-bottom));
+  z-index: 20;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: #071122cc;
+  color: #c5d4e1;
+  font:
+    500 10px/1.2 Inter,
+    Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}

@@ -1,5 +1,13 @@
+import { mountVersionWatermark } from "./ui/version-watermark";
 async function start() {
   const path = location.pathname.replace(/\/$/, "") || "/";
+  if (
+    path === "/party" ||
+    path.startsWith("/party/") ||
+    path === "/play/2d" ||
+    path === "/play/3d"
+  )
+    mountVersionWatermark();
   if (path === "/party" || path.startsWith("/party/")) {
     await import("./online/party");
     return;
