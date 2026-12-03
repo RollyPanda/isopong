@@ -5,8 +5,13 @@ import {
   contactBodyTarget,
 } from "./contact-evaluation.ts";
 import type { ContactAssessment } from "./contact-evaluation.ts";
-import { chooseCPURecipe } from "./cpu.ts";
-import { CPU_CONFIG, SHOT_TUNING, PRACTICE_FEEDS } from "./balance.ts";
+import { chooseCPURecipe, cpuTimingError } from "./cpu.ts";
+import {
+  CPU_CONFIG,
+  CPU_TRAINING_CONFIG,
+  SHOT_TUNING,
+  PRACTICE_FEEDS,
+} from "./balance.ts";
 import type { ShotRecipe, PracticePattern } from "./balance.ts";
 import { FootworkMotor } from "../player/footwork.ts";
 import { FOOTWORK_CONFIG, RETURN_TIMING, FOCUS_CONFIG } from "./balance.ts";
@@ -120,6 +125,7 @@ export class Match {
   private playerVelocity = { x: 0, z: 0 };
 
   aiStroke: Stroke | null = null;
+  private aiAttempted = false;
   predictedLanding: Prediction | null = null;
   actualLanding: V3 | null = null;
   physicsSteps = 0;
@@ -262,6 +268,7 @@ export class Match {
     this.sideSpin = 0;
     this.automaticServe = null;
     this.aiStroke = null;
+    this.aiAttempted = false;
     this.bounces = 0;
     this.serveStage = 0;
     this.isServe = false;
@@ -384,7 +391,6 @@ export class Match {
           this.evaluateRelease(this.pendingStroke, player, activeSeat);
       }
     }
-    const cfg = CPU_CONFIG[this.difficulty];
     if (!this.farHuman) this.moveCPU(dt, player);
     if (this.phase === "point") {
       if (this.netRebound) {
@@ -532,6 +538,7 @@ export class Match {
       }
       if (
         !this.farHuman &&
+        !this.aiAttempted &&
         this.lastHitter === 0 &&
         this.velocity.z < 0 &&
         previous.z >= this.returnPlane() - 0.14 &&
@@ -544,11 +551,26 @@ export class Match {
             this.aiStroke ?? undefined,
             true,
           );
-          const jitter =
-            (this.random() * 2 - 1) *
-            cfg.timingError *
-            (1 + (1 - preview.balance) * 1.5);
-          this.hit(1, player, undefined, jitter);
+          this.aiAttempted = true;
+          const jitter = this.practice
+            ? 0
+            : cpuTimingError(
+                preview,
+                this.difficulty,
+                this.random(),
+                this.random(),
+                this.random(),
+              );
+          if (evaluatedTiming(jitter, preview).valid)
+            this.hit(1, player, undefined, jitter);
+          else {
+            this.aiStroke = null;
+            this.emit(
+              "whiff",
+              1,
+              jitter < 0 ? "Opponent swung early" : "Opponent swung late",
+            );
+          }
           return;
         }
       }
@@ -589,7 +611,10 @@ export class Match {
     }
   }
   private moveCPU(dt: number, player: PlayerFrame) {
-    const cfg = CPU_CONFIG[this.difficulty];
+    const cfg =
+      this.practice && this.difficulty === "beginner"
+        ? { ...CPU_CONFIG.beginner, ...CPU_TRAINING_CONFIG }
+        : CPU_CONFIG[this.difficulty];
     this.aiClock += dt;
     if (this.aiClock >= cfg.reaction) {
       this.aiClock = 0;
@@ -606,7 +631,8 @@ export class Match {
         );
         this.aiTargetZ = target.z;
         this.aiTarget = target.x;
-        if (!this.aiStroke) this.aiStroke = this.aiShot(false, player);
+        if (!this.aiStroke && !this.aiAttempted)
+          this.aiStroke = this.aiShot(false, player);
       } else if (!incoming) {
         const ready = this.recoveryTarget(1, player);
         this.aiTargetZ = ready.z;
@@ -889,11 +915,15 @@ export class Match {
       stroke: null,
     },
   ): Stroke {
-    const cfg = CPU_CONFIG[this.difficulty],
+    const cfg =
+        this.practice && this.difficulty === "beginner"
+          ? { ...CPU_CONFIG.beginner, ...CPU_TRAINING_CONFIG }
+          : CPU_CONFIG[this.difficulty],
       c = serve ? null : this.assessment(1, player);
-    const recipe: ShotRecipe = c
-      ? chooseCPURecipe(c, this.difficulty, player.z, this.aiZ, this.random())
-      : "topspin";
+    const recipe: ShotRecipe =
+      c && !(this.practice && this.difficulty === "beginner")
+        ? chooseCPURecipe(c, this.difficulty, player.z, this.aiZ, this.random())
+        : "topspin";
     const tuning = SHOT_TUNING[recipe],
       charge = serve
         ? 0.15
@@ -916,7 +946,9 @@ export class Match {
     return {
       id: Math.round(this.time * 240) + 50000,
       releasedAt: this.time - tuning.startup,
-      power: serve ? 0.46 : tuning.basePower + tuning.chargeGain * charge,
+      power: serve
+        ? 0.46
+        : (tuning.basePower + tuning.chargeGain * charge) * cfg.strength,
       spin:
         recipe === "topspin"
           ? "topspin"
@@ -1022,6 +1054,7 @@ export class Match {
     this.readyAt[side] =
       this.time + (shot.recovery ?? SHOT_TUNING[assessment.selected].recovery);
     this.flightStartedAt = this.time;
+    this.aiAttempted = false;
     if (command?.focusId && this.focusContacts.has(command.focusId)) return;
     if (command?.focusId) {
       this.focusContacts.add(command.focusId);

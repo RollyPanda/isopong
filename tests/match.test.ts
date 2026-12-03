@@ -200,7 +200,7 @@ test("a player who never releases cannot auto-serve or auto-return", () => {
   assert.ok(!misses.some((e) => e.kind === "paddle" && e.side === 0));
   assert.deepEqual(n.score, [0, 1]);
 });
-test("a correctly timed manual serve bounces on both halves and reaches the AI", () => {
+test("a correctly timed manual serve bounces on both halves and permits a CPU return or missed attempt", () => {
   const m = new Match();
   const { events } = serve(m);
   assert.ok(
@@ -208,7 +208,9 @@ test("a correctly timed manual serve bounces on both halves and reaches the AI",
     JSON.stringify(events),
   );
   assert.ok(
-    events.some((e) => e.kind === "paddle" && e.side === 1),
+    events.some(
+      (e) => (e.kind === "paddle" || e.kind === "whiff") && e.side === 1,
+    ),
     JSON.stringify(events),
   );
   assert.ok(
@@ -454,7 +456,9 @@ test("the AI steps in to receive a checking backspin serve", () => {
   events.push(...advance(m, 0.5, p));
   assert.ok(m.aiZ <= -1.3);
   assert.ok(
-    events.some((e) => e.kind === "paddle" && e.side === 1),
+    events.some(
+      (e) => (e.kind === "paddle" || e.kind === "whiff") && e.side === 1,
+    ),
     JSON.stringify(events),
   );
 });
