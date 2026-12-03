@@ -22,6 +22,7 @@ export class SessionExperience {
   private completed = false;
   private final: Result | null = null;
   private dismissed = false;
+  private renderStamp = "";
   onRematch = () => {};
   onBeginMatch = () => {};
   constructor(
@@ -76,6 +77,7 @@ export class SessionExperience {
     this.completed = false;
     this.final = null;
     this.result.hidden = true;
+    this.renderStamp = "";
   }
   update(match: Match, events: MatchEvent[], _active: boolean) {
     if (this.completed && match.phase !== "match") this.reset();
@@ -94,6 +96,23 @@ export class SessionExperience {
       this.progress.tutorial = true;
       saveProgress(this.progress);
     }
+    const stamp = [
+      match.phase,
+      match.practice,
+      match.difficulty,
+      ...match.games,
+      match.bestRally,
+      match.server,
+      this.returns,
+      this.perfect,
+      this.served,
+      this.learn,
+      this.dismissed,
+      this.progress.tutorial,
+      this.progress.daily.best,
+    ].join("|");
+    if (stamp === this.renderStamp) return;
+    this.renderStamp = stamp;
     this.panel.hidden =
       this.dismissed ||
       (!this.learn && this.progress.tutorial) ||
