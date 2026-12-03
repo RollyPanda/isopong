@@ -1,5 +1,5 @@
 import type { MatchEvent } from "./match";
-import { cleanNoteIndex, synthesizeSound } from "./sound-design";
+import { synthesizeSound } from "./sound-design";
 /** Cached layered impacts, stereo position, and a short court room response. */
 export class GameAudio {
   private silent = false;
@@ -95,6 +95,7 @@ export class GameAudio {
   }
   play(event: MatchEvent) {
     const ctx = this.context;
+    if (!["paddle", "bounce", "net", "whiff"].includes(event.kind)) return;
     if (
       this.silent ||
       !ctx ||
@@ -105,8 +106,8 @@ export class GameAudio {
       return;
     const rounded = {
       ...event,
-      quality: Math.round((event.quality ?? 0.75) * 4) / 4,
       power: Math.round((event.power ?? 0.5) * 10) / 10,
+      speed: Math.round((event.speed ?? 4) / 2) * 2,
     };
     const key = [
       event.kind,
@@ -114,9 +115,6 @@ export class GameAudio {
       event.spin,
       event.strokeType,
       rounded.power,
-      rounded.quality,
-      cleanNoteIndex(event),
-      event.perfectReturn ? 1 : 0,
       Math.round((event.speed ?? 4) / 2),
     ].join(":");
     let buffer = this.cache.get(key);
@@ -134,7 +132,9 @@ export class GameAudio {
     source.buffer = buffer;
     source.playbackRate.value = 1 + Math.sin(++this.voice * 2.41) * 0.016;
     pan.pan.value = Math.max(-0.6, Math.min(0.6, event.position.x * 0.35));
-    gain.gain.value = event.kind === "paddle" && event.side === 1 ? 0.76 : 1;
+    // Event coordinates are seat-local in multiplayer; far contacts recede naturally.
+    const distance = Math.hypot(event.position.x, event.position.z - 1.9);
+    gain.gain.value = 1 / (1 + distance * 0.16);
     source.connect(gain);
     gain.connect(pan);
     pan.connect(this.dry);

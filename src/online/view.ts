@@ -12,8 +12,6 @@ import {
   animateOpponent,
   trackPaddle,
 } from "../characters/animation";
-import { PaddleTrail } from "../game/paddle-trail";
-import { ContactBurst } from "../ui/contact-burst";
 import { FORECAST_HZ, type Snapshot } from "./protocol";
 import type { Side, MatchEvent } from "../game/match";
 import type { ShotRecipe } from "../game/balance";
@@ -30,7 +28,6 @@ export function createCourt(container: HTMLElement) {
   const paddles = [createPaddle(), createPaddle()] as const;
   player.arms.right.wrist.add(paddles[0]);
   opponent.arms.right.wrist.add(paddles[1]);
-  const trails = [new PaddleTrail(scene), new PaddleTrail(scene)] as const;
   const ball = createBall();
   const effects = createBallEffects(scene);
   scene.add(ball);
@@ -44,8 +41,7 @@ export function createCourt(container: HTMLElement) {
   const bounce = new THREE.Mesh(),
     path = new THREE.Line();
   bounce.visible = path.visible = false;
-  const burst = new ContactBurst(container),
-    tmp = new THREE.Vector3();
+  const tmp = new THREE.Vector3();
   const impacts: (MatchEvent & { at: number })[] = [];
   let flat = true,
     last = performance.now(),
@@ -68,7 +64,6 @@ export function createCourt(container: HTMLElement) {
     hit(e: MatchEvent) {
       if (e.kind !== "paddle") return;
       impacts[e.side ?? 0] = { ...e, at: performance.now() / 1000 };
-      burst.hit(e, performance.now() / 1000);
     },
     draw(
       f: Snapshot,
@@ -159,12 +154,6 @@ export function createCourt(container: HTMLElement) {
             impacts[i].power,
             impacts[i].strokeType,
           );
-        trails[i].update(
-          paddles[i],
-          t,
-          phases[i] < 0.7,
-          !reduced && f.phase === "rally",
-        );
       }
       aim.position.set(
         THREE.MathUtils.clamp(
@@ -184,9 +173,6 @@ export function createCourt(container: HTMLElement) {
       effects.update(
         ball.position,
         !flat && (f.phase === "rally" || f.phase === "toss"),
-        reduced ? 0 : f.spin,
-        f.time + advance,
-        !reduced,
       );
 
       camera.position.set(
@@ -196,11 +182,6 @@ export function createCourt(container: HTMLElement) {
       );
       camera.lookAt(player.root.position.x * 0.2, 0.9, -0.5);
       camera.updateMatrixWorld();
-      burst.draw(
-        t,
-        flat ? court.camera : camera,
-        !reduced && f.phase === "rally",
-      );
       if (flat)
         court.draw({
           player,
@@ -210,7 +191,6 @@ export function createCourt(container: HTMLElement) {
           aim,
           bounce,
           path,
-          paddleTrails: trails,
           realTime: t,
           reducedMotion: reduced,
           ballSpin: f.spin,

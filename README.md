@@ -2,9 +2,13 @@
 
 2D and 3D browser ping pong game
 
-# RALLY 1.6.1
+# RALLY 1.6.2
 
 A browser table tennis game with first-person and fixed 2D court views built with Three.js, TypeScript and Vite. The blue arena, ghost athletes and red paddle are procedural. Play against the CPU or use reproducible practice feeds.
+
+## Contact feel in 1.6.2
+
+Dry blade and rubber contact, hollow table bounces and a soft net rustle replace musical hit and score cues. Sound follows shot pace and contact position, with a restrained court response and the existing Focus filter. Decorative paddle/ball trails, contact bursts and the hit camera kick are removed in solo and private matches; stroke animation, footwork, ball shadows and timing cues remain. Timing, physics and shot quality are unchanged.
 
 ## Run
 
