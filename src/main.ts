@@ -55,7 +55,15 @@ import { createBallEffects } from "./game/ball-effects";
 const app = document.querySelector<HTMLElement>("#app")!,
   hud = new HUD(state);
 try {
-  const { scene, camera, renderer, surface, prepare3D } = createRendering(app),
+  const {
+      scene,
+      camera,
+      renderer,
+      surface,
+      prepare3D,
+      renderFrame,
+      setQuality,
+    } = createRendering(app),
     arena = createArena(scene);
   const court = new CourtView(app);
   const spinIndicator = new SpinIndicator(hud.root);
@@ -358,11 +366,11 @@ try {
   };
   hud.onQuality = (q) => {
     if (!renderer) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, q === "high" ? 1.7 : 1));
-    renderer.shadowMap.enabled = q === "high";
+    setQuality(q);
     arena.key.shadow.needsUpdate = true;
     renderer.setSize(innerWidth, innerHeight);
   };
+  setQuality(state.quality);
   const viewSelect = hud.root.querySelector<HTMLSelectElement>("#camera-view")!;
   if (!renderer) {
     viewSelect.querySelector<HTMLOptionElement>(
@@ -1094,7 +1102,7 @@ try {
       });
     else {
       prepare3D();
-      renderer?.render(scene, camera);
+      renderFrame();
     }
     renderedOnce = true;
     frameCount++;

@@ -124,3 +124,29 @@ test("the supporting foot stays fixed in world space during a short lateral step
   const after = c.legs.left.ankle.getWorldPosition(new Vector3());
   assert.ok(before.distanceTo(after) < 1e-7, String(before.distanceTo(after)));
 });
+
+test("rigid anatomy stays within the render budget without losing animated joints", () => {
+  for (const firstPerson of [false, true]) {
+    const c = createCharacter(firstPerson);
+    let surfaces = 0;
+    c.root.traverse((o) => {
+      if (o.type === "Mesh") surfaces++;
+    });
+    // Includes translucent depth prepasses and both dynamic foot shadows.
+    assert.ok(surfaces <= 36, `Too many body submissions: ${surfaces}`);
+    for (const arm of Object.values(c.arms)) {
+      assert.equal(arm.elbow.parent, arm.shoulder);
+      assert.equal(arm.wrist.parent, arm.elbow);
+      assert.equal(arm.hand.parent, arm.wrist);
+    }
+    for (const leg of Object.values(c.legs)) {
+      assert.equal(leg.knee.parent, leg.hip);
+      assert.equal(leg.ankle.parent, leg.knee);
+    }
+    const bounds = c.arms.right.hand.children[0] as import("three").Mesh;
+    bounds.geometry.computeBoundingBox();
+    // The extended index reaches onto the blade; the grip stays below its sweet spot.
+    assert.ok(bounds.geometry.boundingBox!.max.y > 0.15);
+    assert.ok(bounds.geometry.boundingBox!.max.y < 0.18);
+  }
+});

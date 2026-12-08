@@ -110,7 +110,7 @@ export function animatePlayer(
   poseArm(
     c.arms.right,
     e.set(0.24, 1.03, -0.23),
-    w.set(0.19 + motion.x, 1.05 + breath + aim + motion.y, -0.48 + motion.z),
+    w.set(0.19 + motion.x, 1.13 + breath + aim + motion.y, -0.54 + motion.z),
     new THREE.Euler(motion.face, -0.35 + motion.twist, -0.11 + motion.x * 0.4),
   );
 }
@@ -144,8 +144,8 @@ export function trackPaddle(
       -0.7,
       0.7,
     ),
-    (backhand ? 0.3 : -0.24) + motion.twist + followThrough * 0.25,
-    -0.08 + followThrough * 0.22,
+    (backhand ? 0.3 : -0.24) + motion.twist + followThrough * 0.08,
+    -0.08 + followThrough * 0.07,
   );
   contactQuaternion.setFromEuler(contactRotation);
   contactOffset
@@ -157,7 +157,7 @@ export function trackPaddle(
   contactWrist.z += motion.z;
   contactWrist.x += followThrough * 0.025;
   const recovery = THREE.MathUtils.smoothstep(phase, 0.48, 1);
-  contactWrist.lerp(w.set(0.19, 1.05, -0.48), recovery);
+  contactWrist.lerp(w.set(0.19, 1.13, -0.54), recovery);
   const crouch =
     Math.min(0.14, Math.max(0, 1.02 - ballLocal.y) * 0.65) * (1 - recovery);
   if (crouch > 0) {

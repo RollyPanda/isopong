@@ -179,7 +179,7 @@ export function strokeMotion(
     twist:
       across *
       travel *
-      (spin === "topspin" ? 0.34 : spin === "backspin" ? 0.12 : 0.24),
+      (spin === "topspin" ? 0.14 : spin === "backspin" ? 0.06 : 0.1),
     hipTurn: across * lead(0.12) * p.turn * 0.62 * energy * bodyScale,
     shoulderTurn: across * lead(0.045) * p.turn * energy * bodyScale,
     weight: lead(0.1) * p.turn * energy,

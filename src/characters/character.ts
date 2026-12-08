@@ -1,6 +1,7 @@
 import { POSE } from "./pose-config.ts";
 import { solveArm } from "./ik.ts";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { createGhostMaterial } from "./material.ts";
 const down = new THREE.Vector3(0, -1, 0);
 const sphereGeometry = new THREE.SphereGeometry(1, 24, 20);
@@ -32,6 +33,36 @@ function tapered(
   mesh.renderOrder = 2;
   parent.add(mesh);
   return mesh;
+}
+/** Bake static anatomy in the bone frame; retain every animated bone and its pivot. */
+function batchRigidSurfaces(root: THREE.Group, flatten = false) {
+  root.updateMatrixWorld(true);
+  const inverse = root.matrixWorld.clone().invert();
+  const surfaces: THREE.Mesh[] = [];
+  if (flatten)
+    root.traverse((o) => {
+      if (o instanceof THREE.Mesh) surfaces.push(o);
+    });
+  else
+    for (const child of root.children)
+      if (child instanceof THREE.Mesh) surfaces.push(child);
+  if (surfaces.length < 2) return;
+  const parts = surfaces.map((mesh) =>
+    mesh.geometry
+      .clone()
+      .applyMatrix4(
+        new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld),
+      ),
+  );
+  const geometry = mergeGeometries(parts);
+  for (const part of parts) part.dispose();
+  if (!geometry) throw new Error("Incompatible character surface geometry");
+  const combined = new THREE.Mesh(geometry, surfaces[0].material);
+  combined.renderOrder = 2;
+  combined.name = flatten ? "Rigid hand anatomy" : "Rigid bone anatomy";
+  if (flatten) root.clear();
+  else for (const mesh of surfaces) mesh.removeFromParent();
+  root.add(combined);
 }
 export interface Arm {
   shoulder: THREE.Group;
@@ -65,8 +96,8 @@ function hand(
   const root = new THREE.Group();
   parent.add(root);
   if (grip) {
-    // Gripping fingers stack along the handle instead of an open palm's row.
-    // Every phalanx retains an independent joint in the shared wrist frame.
+    // Shakehand grip: three relaxed handle fingers, an extended index on the
+    // back face, and a thumb on the opposite face below the hitting area.
     ellipsoid(root, mat, [0.031, 0.05, 0.023], [0.025, 0.05, -0.006]);
     const up = new THREE.Vector3(0, 1, 0);
     const makeFinger = (points: THREE.Vector3[], radius: number) => {
@@ -102,28 +133,40 @@ function hand(
         previousLength = length;
       }
     };
-    for (let i = 0; i < 4; i++) {
-      const y = 0.022 + i * 0.019;
+    for (let i = 0; i < 3; i++) {
+      const y = 0.023 + i * 0.022;
       makeFinger(
         [
           new THREE.Vector3(0.046, y, -0.002),
-          new THREE.Vector3(0.037, y, 0.027),
-          new THREE.Vector3(0.009, y, 0.04),
-          new THREE.Vector3(-0.02, y, 0.027),
-          new THREE.Vector3(-0.022, y, 0.01),
+          new THREE.Vector3(0.03, y, 0.023),
+          new THREE.Vector3(0.003, y, 0.027),
+          new THREE.Vector3(-0.021, y, 0.018),
+          new THREE.Vector3(-0.023, y, 0.002),
         ],
         i === 0 ? 0.008 : 0.009,
       );
     }
+    // The index lies across the lower back of the blade, leaving the sweet spot free.
     makeFinger(
       [
-        new THREE.Vector3(0.017, 0.012, -0.006),
-        new THREE.Vector3(-0.026, 0.04, 0.005),
-        new THREE.Vector3(-0.023, 0.08, 0.034),
-        new THREE.Vector3(0.002, 0.092, 0.034),
+        new THREE.Vector3(0.042, 0.082, -0.004),
+        new THREE.Vector3(0.035, 0.119, -0.018),
+        new THREE.Vector3(0.007, 0.143, -0.02),
+        new THREE.Vector3(-0.026, 0.15, -0.018),
       ],
-      0.012,
+      0.009,
     );
+    makeFinger(
+      [
+        new THREE.Vector3(0.021, 0.018, -0.006),
+        new THREE.Vector3(-0.027, 0.052, 0.004),
+        new THREE.Vector3(-0.026, 0.098, 0.019),
+        new THREE.Vector3(-0.007, 0.126, 0.02),
+      ],
+      0.011,
+    );
+    ellipsoid(root, mat, [0.022, 0.025, 0.018], [0.021, 0.095, -0.003]);
+    batchRigidSurfaces(root, true);
     return root;
   }
   ellipsoid(root, mat, [0.043, 0.058, 0.021], [0, 0.04, 0]);
@@ -163,6 +206,7 @@ function hand(
   tm.renderOrder = 2;
   thumb.add(tm);
   ellipsoid(root, mat, [0.029, 0.036, 0.022], [side * 0.025, 0.01, 0]);
+  batchRigidSurfaces(root, true);
   return root;
 }
 function arm(
@@ -290,6 +334,13 @@ export function createCharacter(firstPerson = false): Character {
     right: arm(root, material, 1, true),
   };
   const legs = { left: leg(root, material, -1), right: leg(root, material, 1) };
+  for (const group of [
+    torso,
+    head,
+    ...Object.values(arms).flatMap((a) => [a.shoulder, a.elbow]),
+    ...Object.values(legs).flatMap((l) => [l.hip, l.knee, l.ankle]),
+  ])
+    batchRigidSurfaces(group);
   // Write the nearest body surface once before translucent shading. This prevents
   // stacked Fresnel rings where procedural anatomical surfaces intersect.
   const depthMaterial = new THREE.MeshBasicMaterial({
