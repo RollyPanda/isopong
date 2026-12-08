@@ -1,3 +1,4 @@
+import { VIEW } from "./config";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import * as THREE from "three";
 export function createRendering(container: HTMLElement) {
@@ -44,7 +45,7 @@ export function createRendering(container: HTMLElement) {
     environmentReady = true;
   };
   const camera = new THREE.PerspectiveCamera(
-    65,
+    VIEW.defaultFov,
     innerWidth / innerHeight,
     0.035,
     70,

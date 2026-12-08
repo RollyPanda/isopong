@@ -1,3 +1,4 @@
+import { VIEW } from "../core/config";
 import { APP_VERSION } from "../core/version";
 import { createDevControls } from "./dev-controls";
 import { loadBindings, keyName, type Action } from "../player/bindings";
@@ -66,7 +67,7 @@ export class HUD {
         <label for="reticle-offset-y">Meter vertical offset <output id="reticle-offset-y-value">0</output></label><input id="reticle-offset-y" type="range" min="-40" max="40" step="2" value="0"><p class="timing-setting-help">Offsets move the timing display; the icon stays on the exact aim point. Display settings leave timing difficulty unchanged.</p>
         </section><section id="settings-match" role="tabpanel" aria-labelledby="tab-match">
         <label for="camera-view">Camera view</label><select id="camera-view"><option value="firstPerson">First person · 3D</option><option value="court">Full court · 2D</option></select>
-        <label for="fov">First-person field of view <output id="fov-value">65°</output></label><input id="fov" type="range" min="45" max="90" value="65"/>
+        <label for="fov">First-person field of view <output id="fov-value">${VIEW.defaultFov}°</output></label><input id="fov" type="range" min="45" max="90" value="${VIEW.defaultFov}"/>
         <label for="sensitivity">Mouse sensitivity <output id="sensitivity-value">1.0</output></label><input id="sensitivity" type="range" min="0.3" max="2.2" step="0.1" value="1"/>
         <label for="quality">Rendering quality</label><select id="quality"><option value="high">High</option><option value="balanced">Balanced</option></select>
         <label for="difficulty">Opponent difficulty</label><select id="difficulty"><option value="beginner" selected>Beginner</option><option value="club">Club</option><option value="expert">Expert</option></select>

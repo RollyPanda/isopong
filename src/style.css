@@ -2741,3 +2741,52 @@ dialog.settings::backdrop {
   display: block;
   width: 100%;
 }
+
+/* Keep the table clear while preserving visible, reachable shot controls. */
+.command-strip.stroke-panel {
+  height: 58px;
+  width: min(920px, calc(100vw - 32px));
+  bottom: 12px;
+  padding: 5px 7px;
+  gap: 7px;
+}
+.command-strip .auto-move {
+  min-width: 105px;
+  padding-inline: 6px;
+}
+.command-strip .auto-move svg {
+  width: 21px;
+  height: 21px;
+}
+.command-strip .auto-move small {
+  display: none;
+}
+.command-strip .shot-choice button svg {
+  width: 24px;
+  height: 14px;
+}
+.command-strip .shot-choice button strong {
+  font-size: 10px;
+}
+.is-playing .notice,
+.is-playing .notice.visible {
+  left: 18px;
+  top: auto;
+  bottom: 86px;
+  transform: none;
+  text-align: left;
+  max-width: 270px;
+  padding: 8px 11px;
+  font-size: 11px;
+}
+@media (max-width: 800px) {
+  .command-strip.stroke-panel {
+    width: calc(100vw - 24px);
+  }
+  .command-strip .auto-move {
+    min-width: 80px;
+  }
+  .command-strip .auto-move b {
+    font-size: 10px;
+  }
+}

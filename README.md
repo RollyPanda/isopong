@@ -2,9 +2,15 @@
 
 2D and 3D browser ping pong game
 
-# RALLY 1.8.0
+# RALLY 1.8.1
 
 A browser table tennis game with first-person and fixed 2D court views built with Three.js, TypeScript and Vite. The blue arena, ghost athletes and red paddle are procedural. Play against the CPU or use reproducible practice feeds.
+
+## Natural player presentation in 1.8.1
+
+The upper body now leans around a waist pivot, with attached shoulders and head. A narrower, staggered stance uses fixed-length leg IK, floor-level soles, supporting-foot anchors, and per-foot contact shadows. The blue character material has a quieter rim and stronger body fill; the 2D player has a slimmer waist, smaller head and directional shoes. The receiving player no longer uses the ball-holding serve gesture. Relaxed free-hand and front-of-body paddle recovery poses reduce first-person obstruction.
+
+The default FOV is 60 degrees, with a modest forward eye offset; body start positions, movement reach, timing and ball physics are unchanged. Saved FOV preferences remain respected. The shot strip is shorter and transient hints sit in a corner. Online spin/preparation feedback still appears when relevant.
 
 ## Professional motion and flight in 1.8.0
 

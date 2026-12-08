@@ -882,6 +882,7 @@ function draw() {
                   ? "Serving"
                   : "Opponent’s return",
     );
+    hidden("spin", !spin.pressed.length && !held);
     text(
       "spin",
       spin.pressed.length
@@ -890,7 +891,7 @@ function draw() {
             spin.label
         : held
           ? `Preparing ${held}`
-          : "Move to add spin · Hold a shot to charge",
+          : "",
     );
   }
   requestAnimationFrame(draw);
