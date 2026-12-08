@@ -17,3 +17,10 @@ export const PLAYER = {
   maxX: 3.3,
 } as const;
 export const BALL_RADIUS = 0.02;
+
+/** Grip-local ball center at contact: 7 mm rubber face plus the ball radius. */
+export const PADDLE_CONTACT = {
+  x: 0,
+  y: 0.205,
+  z: -(0.007 + BALL_RADIUS),
+} as const;

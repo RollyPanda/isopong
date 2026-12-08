@@ -23,7 +23,7 @@ import "./style.css";
 import * as THREE from "three";
 import { createRendering } from "./core/rendering";
 import { state } from "./core/state";
-import { PLAYER } from "./core/config";
+import { PLAYER, PADDLE_CONTACT } from "./core/config";
 import { createArena } from "./arena/arena";
 import { createCharacter } from "./characters/character";
 import {
@@ -40,6 +40,7 @@ import { StrokeHUD } from "./ui/stroke-hud";
 import { TrainingHUD } from "./ui/training";
 import { reachSolution, selectStroke } from "./game/contact";
 import {
+  angularVelocity,
   aimTarget,
   recipeAim,
   strokeFlight,
@@ -64,11 +65,10 @@ try {
   opponent.root.rotation.y = Math.PI;
   const paddle = createPaddle();
   player.arms.right.wrist.add(paddle);
-  paddle.position.z = 0.018;
   const opponentPaddle = createPaddle();
   opponent.arms.right.wrist.add(opponentPaddle);
-  opponentPaddle.position.z = 0.018;
   const ball = createBall();
+  const ballAxis = new THREE.Vector3();
   scene.add(ball);
   const effects = createBallEffects(scene);
   const aimRing = new THREE.Mesh(
@@ -720,7 +720,7 @@ try {
     opponent.root.updateMatrixWorld(true);
     if (playerContact && contact.at !== seenContact) {
       seenContact = contact.at;
-      paddleWorld.set(0, 0.205, 0.004);
+      paddleWorld.set(PADDLE_CONTACT.x, PADDLE_CONTACT.y, PADDLE_CONTACT.z);
       player.arms.right.wrist.localToWorld(paddleWorld);
       paddleDistance = paddleWorld.distanceTo(
         new THREE.Vector3(
@@ -761,9 +761,14 @@ try {
     ball.visible =
       match.netRebound || !["point", "game", "match"].includes(match.phase);
     if (input.active) {
-      ball.rotation.x +=
-        Math.sign(match.velocity.z) * match.spin * 220 * simulationDt;
-      ball.rotation.y += match.sideSpin * 160 * simulationDt;
+      const omega = angularVelocity(match);
+      ballAxis.set(omega.x, omega.y, omega.z);
+      const angularSpeed = ballAxis.length();
+      if (angularSpeed > 0)
+        ball.rotateOnWorldAxis(
+          ballAxis.multiplyScalar(1 / angularSpeed),
+          angularSpeed * simulationDt,
+        );
       controller.trackBall(match.position, dt);
     }
     effects.update(

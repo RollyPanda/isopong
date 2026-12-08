@@ -17,7 +17,7 @@ test("spin-specific brush paths meet at contact and recover to ready", () => {
   assert.ok(strokeMotion("topspin", 0).face < strokeMotion("flat", 0).face);
   assert.ok(strokeMotion("backspin", 0).face > strokeMotion("flat", 0).face);
 });
-test("motion is continuous, power-sensitive, and mirrors across the backhand side", () => {
+test("motion is continuous, power-sensitive, with a compact backhand", () => {
   for (const spin of ["topspin", "flat", "backspin"] as Spin[]) {
     let previous = strokeMotion(spin, -1);
     for (let i = 0; i <= 400; i++) {
@@ -29,10 +29,49 @@ test("motion is continuous, power-sensitive, and mirrors across the backhand sid
     }
     assert.equal(
       strokeMotion(spin, 0.3, 0.5, true).x,
-      -strokeMotion(spin, 0.3, 0.5, false).x,
+      -strokeMotion(spin, 0.3, 0.5, false).x * 0.76,
     );
   }
   assert.ok(
     strokeMotion("topspin", 0.4, 1).y > strokeMotion("topspin", 0.4, 0).y,
   );
+});
+
+test("contact velocity is continuous, hips lead the hand, and recovery returns to neutral", () => {
+  for (const type of [
+    "topspin-loop",
+    "backhand-drive",
+    "block",
+    "push",
+    "drop",
+    "flick",
+    "lob",
+    "chop",
+    "smash",
+    "counterloop",
+    "serve",
+  ] as const) {
+    for (const backhand of [false, true]) {
+      const eps = 0.00001,
+        a = strokeMotion("topspin", -eps, 0.7, backhand, type),
+        b = strokeMotion("topspin", eps, 0.7, backhand, type);
+      for (const axis of ["x", "y", "z"] as const)
+        assert.ok(
+          Math.abs(-a[axis] / eps - b[axis] / eps) < 0.003,
+          `${type} ${axis}`,
+        );
+      const contact = strokeMotion("topspin", 0, 0.7, backhand, type),
+        ready = strokeMotion("topspin", 1, 0.7, backhand, type);
+      assert.ok(
+        Math.abs(contact.hipTurn) > 0 && Math.abs(contact.shoulderTurn) > 0,
+      );
+      assert.equal(Math.abs(ready.hipTurn), 0);
+      assert.equal(Math.abs(ready.shoulderTurn), 0);
+    }
+  }
+  const block = strokeMotion("flat", -0.6, 0.5, false, "block");
+  const loop = strokeMotion("topspin", -0.6, 0.5, false, "topspin-loop");
+  assert.ok(Math.abs(block.x) < Math.abs(loop.x) * 0.2);
+  assert.ok(strokeMotion("topspin", 0.25, 0.5, false, "smash").y < 0);
+  assert.ok(strokeMotion("topspin", 0.25, 0.5, false, "lob").y > 0);
 });

@@ -71,13 +71,13 @@ function replay(scenario: "serve" | "return" | "whiff" | "deuce" | "winner") {
 }
 
 const baseline = {
-  serve: [[92, "paddle", 0, -0.0629, 0, -3.7386, 0.71, 0, 0, 0]],
-  return: [[48, "paddle", 0, 1.7654, 3.6126, -6.151, 0.7952, 0.868, 0, 0]],
-  whiff: [[1, "whiff", 0, 0, 0.0591, 2.9989, 0, 0, 0, 0]],
-  deuce: [[89, "point", 1, 0, 0, 0, 0, 0, 10, 11]],
+  serve: [[92, "paddle", 0, -0.0551, 0, -4.0931, 0.71, 0, 0, 0]],
+  return: [[50, "paddle", 0, 2.019, 3.9422, -7.5553, 0.7952, 0.868, 0, 0]],
+  whiff: [[1, "whiff", 0, 0, 0.059, 2.995, 0, 0, 0, 0]],
+  deuce: [[91, "point", 1, 0, 0, 0, 0, 0, 10, 11]],
   winner: [
-    [89, "point", 1, 0, 0, 0, 0, 0, 10, 12],
-    [89, "match", 1, 0, 0, 0, 0, 0, 10, 12],
+    [91, "point", 1, 0, 0, 0, 0, 0, 10, 12],
+    [91, "match", 1, 0, 0, 0, 0, 0, 10, 12],
   ],
 } as const;
 test("seeded single-player replay retains contacts, spin, deuce and match point", () => {

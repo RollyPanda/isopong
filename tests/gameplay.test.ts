@@ -85,8 +85,9 @@ test("defensive contact is more forgiving than a standard late return", () => {
     defensive = new Match(),
     p = player(),
     q = player();
-  incoming(normal, 2.98);
-  incoming(defensive, 2.98);
+  // Match the late contact envelope with the physical drag coefficient.
+  incoming(normal, 2.96);
+  incoming(defensive, 2.96);
   p.stroke = click(0);
   q.stroke = click(0, "right");
   const a = advance(normal, p, 0.1),

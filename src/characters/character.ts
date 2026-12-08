@@ -1,6 +1,6 @@
-import { solveArm } from "./ik";
+import { solveArm } from "./ik.ts";
 import * as THREE from "three";
-import { createGhostMaterial } from "./material";
+import { createGhostMaterial } from "./material.ts";
 const down = new THREE.Vector3(0, -1, 0);
 const sphereGeometry = new THREE.SphereGeometry(1, 24, 20);
 function ellipsoid(
