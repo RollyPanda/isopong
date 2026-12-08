@@ -1,7 +1,13 @@
+import { RenderBudget } from "./render-budget.ts";
 import { VIEW } from "./config";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import * as THREE from "three";
 export function createRendering(container: HTMLElement) {
+  const budget = new RenderBudget(Math.min(devicePixelRatio, 1.5));
+  let lastRender = 0;
+  const samples: number[] = [];
+  const profiling =
+    import.meta.env.DEV && new URLSearchParams(location.search).has("profile");
   const surface = document.createElement("canvas");
   let renderer: THREE.WebGLRenderer | null = null;
   if (
@@ -16,7 +22,7 @@ export function createRendering(container: HTMLElement) {
       antialias: true,
       alpha: false,
     });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+    renderer.setPixelRatio(budget.ratio);
     renderer.setSize(innerWidth, innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -51,11 +57,48 @@ export function createRendering(container: HTMLElement) {
     70,
   );
   scene.add(camera);
+  const setQuality = (quality: "high" | "balanced") => {
+    budget.setCap(Math.min(devicePixelRatio, quality === "high" ? 1.5 : 1));
+    renderer?.setPixelRatio(budget.ratio);
+    if (renderer) renderer.shadowMap.enabled = quality === "high";
+    lastRender = 0;
+  };
+  const renderFrame = () => {
+    if (!renderer) return;
+    const now = performance.now();
+    const dt = lastRender ? (now - lastRender) / 1000 : 0;
+    lastRender = now;
+    const ratio = document.hidden ? null : budget.sample(dt);
+    if (ratio !== null) renderer.setPixelRatio(ratio);
+    renderer.render(scene, camera);
+    if (profiling) {
+      if (dt > 0 && dt < 0.15) samples.push(dt * 1000);
+      if (samples.length >= 120) {
+        const sorted = [...samples].sort((a, b) => a - b);
+        surface.dataset.frameStats = JSON.stringify({
+          calls: renderer.info.render.calls,
+          triangles: renderer.info.render.triangles,
+          medianMs: sorted[60],
+          p95Ms: sorted[114],
+          pixelRatio: budget.ratio,
+        });
+        samples.length = 0;
+      }
+    }
+  };
   const resize = () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer?.setSize(innerWidth, innerHeight);
   };
   addEventListener("resize", resize);
-  return { renderer, surface, scene, camera, prepare3D };
+  return {
+    renderer,
+    surface,
+    scene,
+    camera,
+    prepare3D,
+    renderFrame,
+    setQuality,
+  };
 }

@@ -20,7 +20,7 @@ import type { Side, MatchEvent } from "../game/match";
 import type { ShotRecipe } from "../game/balance";
 
 export function createCourt(container: HTMLElement) {
-  const { renderer, surface, scene, camera, prepare3D } =
+  const { renderer, surface, scene, camera, prepare3D, renderFrame } =
       createRendering(container),
     court = new CourtView(container);
   createArena(scene);
@@ -230,7 +230,7 @@ export function createCourt(container: HTMLElement) {
           reducedMotion: reduced,
           ballSpin: f.spin,
         });
-      else renderer?.render(scene, camera);
+      else renderFrame();
       tmp.copy(aim.position).project(flat ? court.camera : camera);
       return {
         x: ((tmp.x + 1) * innerWidth) / 2,

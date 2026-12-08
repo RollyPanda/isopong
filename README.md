@@ -2,15 +2,17 @@
 
 2D and 3D browser ping pong game
 
-# RALLY 1.8.1
+# RALLY 1.8.2
 
 A browser table tennis game with first-person and fixed 2D court views built with Three.js, TypeScript and Vite. The blue arena, ghost athletes and red paddle are procedural. Play against the CPU or use reproducible practice feeds.
 
-## Natural player presentation in 1.8.1
+## First-person performance and grip in 1.8.2
 
-The upper body now leans around a waist pivot, with attached shoulders and head. A narrower, staggered stance uses fixed-length leg IK, floor-level soles, supporting-foot anchors, and per-foot contact shadows. The blue character material has a quieter rim and stronger body fill; the 2D player has a slimmer waist, smaller head and directional shoes. The receiving player no longer uses the ball-holding serve gesture. Relaxed free-hand and front-of-body paddle recovery poses reduce first-person obstruction.
+Rigid hand and body surfaces are batched per animated bone: each athlete uses 34 mesh submissions including the translucent depth prepass, down from 130. The fixed-length rig, contact alignment, foot plants and ghost shading remain. The ready-view comparison used about 40% fewer total draw calls (267 to 160); this is a rendering workload reduction, not a promise of the same FPS on every device.
 
-The default FOV is 60 degrees, with a modest forward eye offset; body start positions, movement reach, timing and ball physics are unchanged. Saved FOV preferences remain respected. The shot strip is shorter and transient hints sit in a corner. Online spin/preparation feedback still appears when relevant.
+The shared solo/online 3D renderer starts at a maximum 1.5 pixel ratio and gradually reduces resolution during sustained slow frames, with delayed recovery and separate High/Balanced caps. Physics still runs at its existing fixed timestep. A shakehand grip now wraps three fingers around the handle, extends the index along the back of the blade and rests the thumb on the opposite face. Controlled wrist rotation replaces excessive rollover, and the ready/recovery hand is visible above the command strip.
+
+For local development, `?profile=1` exposes draw calls, triangles, median/p95 frame intervals and current pixel ratio in the WebGL canvas's `data-frame-stats` attribute. This instrumentation is removed from production builds. The local practice sample ran around 16.7 ms per frame; device-specific performance still varies.
 
 ## Professional motion and flight in 1.8.0
 
