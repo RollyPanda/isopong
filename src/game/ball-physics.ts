@@ -16,8 +16,39 @@ export interface Flight {
 }
 export const SURFACE = TABLE.height + BALL_RADIUS;
 export const G = 9.81;
-export const AIR = { drag: 0.028, magnus: 1.45, spinDecay: 0.18 } as const;
-/** Arcade-tuned aerodynamic forces. Spin is signed transverse rotation: +topspin, -backspin. */
+// 40 mm, 2.7 g ball. Spin remains normalized for accessible stroke controls.
+export const BALL_MATERIAL = {
+  mass: 0.0027,
+  airDensity: 1.225,
+  dragCoefficient: 0.47,
+  spinSurfaceSpeed: 8,
+  restitution: 0.88,
+  friction: 0.2,
+  inertiaRatio: 2 / 3,
+  sideSpinRetention: 0.94,
+} as const;
+/** World angular velocity in rad/s, shared by physical spin and the rendered seam. */
+export function angularVelocity(f: Flight): V3 {
+  const horizontal = Math.hypot(f.velocity.x, f.velocity.z);
+  const scale = BALL_MATERIAL.spinSurfaceSpeed / BALL_RADIUS;
+  return {
+    x: horizontal ? (f.spin * scale * f.velocity.z) / horizontal : 0,
+    y: (f.sideSpin ?? 0) * scale,
+    z: horizontal ? (-f.spin * scale * f.velocity.x) / horizontal : 0,
+  };
+}
+export const AIR = {
+  drag:
+    (0.5 *
+      BALL_MATERIAL.airDensity *
+      Math.PI *
+      BALL_RADIUS ** 2 *
+      BALL_MATERIAL.dragCoefficient) /
+    BALL_MATERIAL.mass,
+  magnus: 1.45,
+  spinDecay: 0.18,
+} as const;
+/** Signed transverse spin: +topspin dips, -backspin lifts. Magnus is perpendicular to velocity. */
 export function aerodynamicForces(f: Flight) {
   const v = f.velocity,
     speed = Math.hypot(v.x, v.y, v.z),
@@ -157,15 +188,33 @@ export function bounceFlight(f: Flight, normal: V3 = { x: 0, y: 1, z: 0 }) {
     if (f.sideSpin) f.sideSpin *= 0.6;
     return;
   }
-  const kick = 1 + f.spin * 0.3;
-  f.velocity.x *= kick;
-  f.velocity.z *= kick;
-  f.velocity.y =
-    Math.abs(f.velocity.y) *
-    (0.81 - Math.max(f.spin, 0) * 0.04 + Math.max(-f.spin, 0) * 0.02);
-  f.velocity.x += (f.sideSpin ?? 0) * Math.sign(f.velocity.z) * 0.32;
-  if (f.sideSpin) f.sideSpin *= 0.72;
-  f.spin *= 0.72;
+  if (f.velocity.y >= 0) return;
+  const incomingY = -f.velocity.y;
+  const horizontal = Math.hypot(f.velocity.x, f.velocity.z);
+  const surfaceSpin = f.spin * BALL_MATERIAL.spinSurfaceSpeed;
+  // Sliding friction removes contact-point slip, transferring energy between
+  // translation and shell rotation. The normal impulse bounds the tangential one.
+  const slip = horizontal - surfaceSpin;
+  const impulseLimit =
+    BALL_MATERIAL.friction * (1 + BALL_MATERIAL.restitution) * incomingY;
+  const delta = clamp(
+    -slip / (1 + 1 / BALL_MATERIAL.inertiaRatio),
+    -impulseLimit,
+    impulseLimit,
+  );
+  if (horizontal > 1e-9) {
+    const scale = (horizontal + delta) / horizontal;
+    f.velocity.x *= scale;
+    f.velocity.z *= scale;
+    f.spin =
+      ((surfaceSpin - delta / BALL_MATERIAL.inertiaRatio) /
+        BALL_MATERIAL.spinSurfaceSpeed) *
+      Math.sign(horizontal + delta || 1);
+  }
+  f.velocity.y = incomingY * BALL_MATERIAL.restitution;
+  // sideSpin is rotation about vertical: it curves the flight but cannot impart
+  // a fictitious lateral impulse at the bottom of a sphere on a horizontal table.
+  if (f.sideSpin) f.sideSpin *= BALL_MATERIAL.sideSpinRetention;
 }
 export function spinValue(spin: Spin, power: number, quality = 1) {
   return (

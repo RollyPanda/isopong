@@ -241,7 +241,7 @@ test("CPU uses the shared physical evaluator to block fast topspin and attack hi
     m.serveStage = 2;
     m.bounces = 1;
     m.position = { x: 0.08, y: fast ? 1.25 : 1.75, z: -1.75 };
-    m.velocity = { x: 0, y: fast ? 0 : 0.4, z: fast ? -9 : -3 };
+    m.velocity = { x: 0, y: fast ? 0 : 0.4, z: fast ? -11 : -3 };
     m.spin = fast ? 1.2 : 0;
     const p = { x: 0, z: 2.9, yaw: 0, pitch: -0.28, stroke: null };
     for (let i = 0; i < 360; i++) {

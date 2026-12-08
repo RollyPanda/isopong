@@ -1,3 +1,5 @@
+import { reachSolution } from "../game/contact";
+import { angularVelocity } from "../game/ball-physics";
 import * as THREE from "three";
 import { createRendering } from "../core/rendering";
 import { CourtView } from "../arena/court-view";
@@ -23,12 +25,14 @@ export function createCourt(container: HTMLElement) {
   createArena(scene);
   const player = createCharacter(true),
     opponent = createCharacter();
+  player.root.position.y = -0.055;
   opponent.root.rotation.y = Math.PI;
   scene.add(player.root, opponent.root);
   const paddles = [createPaddle(), createPaddle()] as const;
   player.arms.right.wrist.add(paddles[0]);
   opponent.arms.right.wrist.add(paddles[1]);
   const ball = createBall();
+  const ballAxis = new THREE.Vector3();
   const effects = createBallEffects(scene);
   scene.add(ball);
   const aim = new THREE.Mesh(
@@ -43,6 +47,7 @@ export function createCourt(container: HTMLElement) {
   bounce.visible = path.visible = false;
   const tmp = new THREE.Vector3();
   const impacts: (MatchEvent & { at: number })[] = [];
+  const visualLean = [new THREE.Vector3(), new THREE.Vector3()];
   let flat = true,
     last = performance.now(),
     initialized = false,
@@ -90,6 +95,10 @@ export function createCourt(container: HTMLElement) {
         them = f.bodies[1 - seat];
       const local = bodyPosition(me, advance),
         remote = bodyPosition(them, advance);
+      player.root.position.sub(visualLean[0]);
+      opponent.root.position.sub(visualLean[1]);
+      visualLean[0].set(0, 0, 0);
+      visualLean[1].set(0, 0, 0);
       const blend = initialized ? 1 - Math.exp(-dt * 24) : 1;
       player.root.position.x += (local.x * s - player.root.position.x) * blend;
       player.root.position.z += (local.z * s - player.root.position.z) * blend;
@@ -108,7 +117,7 @@ export function createCourt(container: HTMLElement) {
       );
       animatePlayer(
         player,
-        t,
+        f.time + advance,
         -0.42,
         0,
         reduced,
@@ -125,7 +134,7 @@ export function createCourt(container: HTMLElement) {
       );
       animateOpponent(
         opponent,
-        t,
+        f.time + advance,
         reduced,
         player.root.position,
         them.charge > 0
@@ -144,7 +153,16 @@ export function createCourt(container: HTMLElement) {
         them.vz * s,
       );
       for (const [i, c] of [player, opponent].entries()) {
-        if (phases[i] < 1)
+        if (phases[i] < 1) {
+          const reach = reachSolution(
+            impacts[i].position,
+            c.root.position,
+            i as Side,
+          );
+          visualLean[i]
+            .set(reach.shift.x, 0, reach.shift.z)
+            .multiplyScalar(1 - THREE.MathUtils.smoothstep(phases[i], 0.48, 1));
+          c.root.position.add(visualLean[i]);
           trackPaddle(
             c,
             c.root.worldToLocal(tmp.copy(impacts[i].position)),
@@ -154,10 +172,12 @@ export function createCourt(container: HTMLElement) {
             impacts[i].power,
             impacts[i].strokeType,
           );
+        }
       }
       aim.position.set(
         THREE.MathUtils.clamp(
-          -Math.tan(yaw) * 2.4 + player.root.position.x * 0.2,
+          -Math.tan(yaw) * 2.4 +
+            (player.root.position.x - visualLean[0].x) * 0.2,
           -0.68,
           0.68,
         ),
@@ -166,9 +186,19 @@ export function createCourt(container: HTMLElement) {
       );
       ball.visible = ["ready", "rally", "toss"].includes(f.phase);
       if (!reduced) {
-        const direction = Math.sign((b.z - a.z) * s);
-        ball.rotation.x += direction * f.spin * 220 * dt;
-        ball.rotation.y += f.sideSpin * 160 * dt;
+        const omega = angularVelocity({
+          position: ball.position,
+          velocity: { x: (b.x - a.x) * s, y: b.y - a.y, z: (b.z - a.z) * s },
+          spin: f.spin,
+          sideSpin: f.sideSpin,
+        });
+        ballAxis.set(omega.x, omega.y, omega.z);
+        const angularSpeed = ballAxis.length();
+        if (angularSpeed > 0)
+          ball.rotateOnWorldAxis(
+            ballAxis.multiplyScalar(1 / angularSpeed),
+            angularSpeed * dt,
+          );
       }
       effects.update(
         ball.position,
@@ -176,11 +206,15 @@ export function createCourt(container: HTMLElement) {
       );
 
       camera.position.set(
-        player.root.position.x,
+        player.root.position.x - visualLean[0].x,
         1.57,
-        player.root.position.z + 0.13,
+        player.root.position.z - visualLean[0].z + 0.13,
       );
-      camera.lookAt(player.root.position.x * 0.2, 0.9, -0.5);
+      camera.lookAt(
+        (player.root.position.x - visualLean[0].x) * 0.2,
+        0.9,
+        -0.5,
+      );
       camera.updateMatrixWorld();
       if (flat)
         court.draw({

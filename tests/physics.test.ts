@@ -76,6 +76,7 @@ test("table collision sweeps fast balls, rejects edge misses, dissipates bounce 
   assert.ok(f.velocity.y > 0 && f.velocity.y < 4);
   assert.ok(dot(f.velocity, f.velocity) < 25);
   f.spin = 0.8;
+  f.velocity = { x: 0, y: -4, z: -3 };
   bounceFlight(f);
   assert.ok(f.spin < 0.8 && Math.abs(f.velocity.z) > 3);
 });
@@ -126,4 +127,88 @@ test("a live net fault scores once while the visible rebound continues physicall
   m.update(0.1, p, held);
   assert.ok(m.position.z > z);
   assert.deepEqual(m.score, [0, 1]);
+});
+
+test("spin/table friction conserves the combined translational and rotational energy budget", async () => {
+  const { BALL_MATERIAL: m } = await import("../src/game/ball-physics.ts");
+  const energy = (f: Flight) =>
+    dot(f.velocity, f.velocity) +
+    m.inertiaRatio *
+      ((f.spin * m.spinSurfaceSpeed) ** 2 +
+        ((f.sideSpin ?? 0) * m.spinSurfaceSpeed) ** 2);
+  for (const speed of [0.2, 3, 8, 20])
+    for (const vertical of [0.4, 2, 8])
+      for (const spin of [-2, -0.8, 0, 0.8, 2]) {
+        const f: Flight = {
+          position: { x: 0, y: SURFACE, z: 0 },
+          velocity: { x: speed * 0.6, y: -vertical, z: -speed * 0.8 },
+          spin,
+          sideSpin: 0.7,
+        };
+        const before = energy(f);
+        bounceFlight(f);
+        assert.ok(
+          energy(f) <= before + 1e-9,
+          JSON.stringify({ speed, vertical, spin, before, after: energy(f) }),
+        );
+        assert.ok(f.velocity.y > 0);
+      }
+});
+test("topspin bites, backspin checks, vertical sidespin curves without a fake sideways bounce", () => {
+  const hit = (spin: number, sideSpin = 0): Flight => {
+    const f: Flight = {
+      position: { x: 0, y: SURFACE, z: 0 },
+      velocity: { x: 0, y: -5, z: -4 },
+      spin,
+      sideSpin,
+    };
+    bounceFlight(f);
+    return f;
+  };
+  assert.ok(Math.abs(hit(1).velocity.z) > 4);
+  assert.ok(Math.abs(hit(-1).velocity.z) < Math.abs(hit(0).velocity.z));
+  assert.equal(hit(0, 1).velocity.x, 0);
+  assert.ok(aerodynamicForces(hit(0, 1)).magnus.x !== 0);
+  const f = hit(0.8);
+  const previous = structuredClone(f);
+  bounceFlight(f);
+  assert.deepEqual(f, previous);
+});
+
+test("rendered spin axis follows diagonal flight and uses the same physical spin scale", async () => {
+  const { angularVelocity, BALL_MATERIAL } =
+    await import("../src/game/ball-physics.ts");
+  const f = flight();
+  f.spin = 0.8;
+  f.sideSpin = 0.3;
+  const w = angularVelocity(f),
+    horizontal = Math.hypot(f.velocity.x, f.velocity.z);
+  assert.ok(Math.abs(w.x * f.velocity.x + w.z * f.velocity.z) < 1e-9);
+  assert.equal(w.y, (0.3 * BALL_MATERIAL.spinSurfaceSpeed) / 0.02);
+  assert.ok(
+    Math.abs(
+      Math.hypot(w.x, w.z) - (0.8 * BALL_MATERIAL.spinSurfaceSpeed) / 0.02,
+    ) < 1e-9,
+  );
+  assert.ok(horizontal > 0 && w.x < 0 && w.z < 0);
+});
+
+test("a 30 cm vertical drop rebounds close to the regulation table's 23 cm reference", () => {
+  const f: Flight = {
+    position: { x: 0, y: SURFACE + 0.3, z: 0 },
+    velocity: { x: 0, y: 0, z: 0 },
+    spin: 0,
+  };
+  while (f.position.y > SURFACE) integrateFlight(f, STEP);
+  f.position.y = SURFACE;
+  bounceFlight(f);
+  let apex = SURFACE;
+  while (f.velocity.y > 0) {
+    integrateFlight(f, STEP);
+    apex = Math.max(apex, f.position.y);
+  }
+  assert.ok(
+    apex - SURFACE > 0.21 && apex - SURFACE < 0.24,
+    String(apex - SURFACE),
+  );
 });
