@@ -1,3 +1,4 @@
+import { POSE } from "./pose-config.ts";
 import { solveArm } from "./ik.ts";
 import * as THREE from "three";
 import { createGhostMaterial } from "./material.ts";
@@ -44,6 +45,7 @@ export interface Leg {
   hip: THREE.Group;
   knee: THREE.Group;
   ankle: THREE.Group;
+  shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 }
 export interface Character {
   root: THREE.Group;
@@ -52,6 +54,7 @@ export interface Character {
   arms: { left: Arm; right: Arm };
   legs: { left: Leg; right: Leg };
   material: THREE.ShaderMaterial;
+  firstPerson: boolean;
 }
 function hand(
   parent: THREE.Object3D,
@@ -136,7 +139,7 @@ function hand(
       const seg = new THREE.Group();
       if (j > 0) seg.position.y = len / 3;
       current.add(seg);
-      seg.rotation.x = j === 0 ? 0.12 : 0.16;
+      seg.rotation.x = j === 0 ? 0.22 : 0.32;
       const m = new THREE.Mesh(
         new THREE.CapsuleGeometry(radius, len / 3 - radius * 1.1, 4, 10),
         mat,
@@ -225,15 +228,30 @@ function leg(parent: THREE.Object3D, mat: THREE.Material, side: number): Leg {
   knee.rotation.x = 0.28;
   ankle.rotation.x = -0.13;
   hip.rotation.z = side * 0.12;
-  return { hip, knee, ankle };
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.24, 0.19),
+    new THREE.ShaderMaterial({
+      uniforms: { opacity: { value: 0.45 } },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `varying vec2 uvShadow;void main(){uvShadow=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 uvShadow;uniform float opacity;void main(){float a=1.-smoothstep(.1,.5,length(uvShadow-.5));gl_FragColor=vec4(.015,.025,.04,a*opacity);}`,
+    }),
+  );
+  shadow.name = "Foot contact shadow";
+  shadow.userData.contactShadow = true;
+  shadow.rotation.x = -Math.PI / 2;
+  parent.add(shadow);
+  return { hip, knee, ankle, shadow };
 }
 export function createCharacter(firstPerson = false): Character {
-  const material = createGhostMaterial();
+  const material = createGhostMaterial(firstPerson);
   const root = new THREE.Group();
   root.name = firstPerson
     ? "Player articulated body"
     : "Opponent articulated body";
   const torso = new THREE.Group();
+  torso.position.y = POSE.waist;
   root.add(torso);
   // A continuous lathed torso, compressed front-to-back, carries chest, waist and hips.
   const profile = [
@@ -246,24 +264,24 @@ export function createCharacter(firstPerson = false): Character {
     [0.18, 1.31],
     [0.1, 1.34],
     [0.06, 1.35],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
+  ].map(([r, y]) => new THREE.Vector2(r, y - POSE.waist));
   const chest = new THREE.Mesh(new THREE.LatheGeometry(profile, 40), material);
   chest.scale.z = 0.63;
   chest.renderOrder = 2;
   torso.add(chest);
-  ellipsoid(torso, material, [0.15, 0.1, 0.1], [0, 0.835, 0.018]);
+  ellipsoid(torso, material, [0.15, 0.1, 0.1], [0, 0.835 - POSE.waist, 0.018]);
   const neck = new THREE.Mesh(
     new THREE.CylinderGeometry(0.043, 0.055, 0.1, 20),
     material,
   );
-  neck.position.y = 1.38;
+  neck.position.y = 1.38 - POSE.waist;
   neck.renderOrder = 2;
   torso.add(neck);
   const head = new THREE.Group();
   head.position.set(0, 1.51, -0.016);
   root.add(head);
-  ellipsoid(head, material, [0.094, 0.129, 0.102]);
-  ellipsoid(head, material, [0.067, 0.073, 0.074], [0, -0.061, -0.018]);
+  ellipsoid(head, material, [0.088, 0.118, 0.095]);
+  ellipsoid(head, material, [0.063, 0.066, 0.071], [0, -0.061, -0.018]);
   for (const s of [-1, 1])
     ellipsoid(head, material, [0.015, 0.029, 0.02], [s * 0.093, -0.015, 0]);
   if (firstPerson) head.visible = false;
@@ -280,14 +298,15 @@ export function createCharacter(firstPerson = false): Character {
   });
   const surfaces: THREE.Mesh[] = [];
   root.traverse((object) => {
-    if (object instanceof THREE.Mesh) surfaces.push(object);
+    if (object instanceof THREE.Mesh && !object.userData.contactShadow)
+      surfaces.push(object);
   });
   for (const surface of surfaces) {
     const depth = new THREE.Mesh(surface.geometry, depthMaterial);
     depth.renderOrder = 1;
     surface.add(depth);
   }
-  return { root, torso, head, arms, legs, material };
+  return { root, torso, head, arms, legs, material, firstPerson };
 }
 const qUpper = new THREE.Quaternion(),
   qLower = new THREE.Quaternion(),
@@ -330,4 +349,48 @@ export function poseArm(
     .copy(qLower)
     .invert()
     .multiply(handQ.setFromEuler(handRotation));
+}
+
+const legDown = new THREE.Vector3(0, -1, 0),
+  legA = new THREE.Vector3(),
+  legB = new THREE.Vector3();
+const legUpper = new THREE.Quaternion(),
+  legLower = new THREE.Quaternion(),
+  footOrientation = new THREE.Quaternion();
+/** Plant a fixed-length leg at an ankle target; keep the sole level as the knee bends. */
+export function poseLeg(
+  leg: Leg,
+  target: THREE.Vector3,
+  kneeHint: THREE.Vector3,
+  yaw: number,
+) {
+  const solution = solveArm(
+    leg.hip.position,
+    target,
+    kneeHint,
+    POSE.upperLeg,
+    POSE.lowerLeg,
+  );
+  legA
+    .set(solution.elbow.x, solution.elbow.y, solution.elbow.z)
+    .sub(leg.hip.position)
+    .normalize();
+  legB
+    .set(
+      solution.wrist.x - solution.elbow.x,
+      solution.wrist.y - solution.elbow.y,
+      solution.wrist.z - solution.elbow.z,
+    )
+    .normalize();
+  legUpper.setFromUnitVectors(legDown, legA);
+  legLower.setFromUnitVectors(legDown, legB);
+  leg.hip.quaternion.copy(legUpper);
+  leg.knee.quaternion.copy(legUpper).invert().multiply(legLower);
+  footOrientation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  leg.ankle.quaternion.copy(legLower).invert().multiply(footOrientation);
+  leg.shadow.position.set(target.x, 0.002, target.z - 0.04);
+  leg.shadow.material.uniforms.opacity.value = Math.max(
+    0.12,
+    0.5 - Math.max(0, target.y - POSE.soleToAnkle) * 3,
+  );
 }

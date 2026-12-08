@@ -1,3 +1,4 @@
+import { VIEW } from "./config";
 import { TARGET_TIMING_CONFIG } from "../ui/target-timing-model";
 import type { TimingUIStyle } from "../ui/target-timing-model";
 import type { TimingIndicatorMode } from "../ui/timing-indicator";
@@ -51,7 +52,7 @@ export const state: GameState = {
   debug: false,
   score: [0, 0],
   elapsed: 0,
-  fov: 65,
+  fov: VIEW.defaultFov,
   sensitivity: 0.0017,
   showFps: false,
   quality: "high",

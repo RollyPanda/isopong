@@ -1,3 +1,4 @@
+import { PLAYER, VIEW } from "../core/config";
 import { reachSolution } from "../game/contact";
 import { angularVelocity } from "../game/ball-physics";
 import * as THREE from "three";
@@ -124,7 +125,7 @@ export function createCourt(container: HTMLElement) {
         impacts[0]?.spin,
         charge > 0 ? -0.22 : phases[0],
         0.55,
-        f.phase === "ready",
+        f.phase === "ready" && f.server === seat,
         charge > 0
           ? selection === "topspin"
             ? "topspin-loop"
@@ -207,8 +208,8 @@ export function createCourt(container: HTMLElement) {
 
       camera.position.set(
         player.root.position.x - visualLean[0].x,
-        1.57,
-        player.root.position.z - visualLean[0].z + 0.13,
+        PLAYER.eyeHeight,
+        player.root.position.z - visualLean[0].z - VIEW.eyeForward,
       );
       camera.lookAt(
         (player.root.position.x - visualLean[0].x) * 0.2,

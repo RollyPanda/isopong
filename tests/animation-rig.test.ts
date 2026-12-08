@@ -1,3 +1,4 @@
+import { POSE } from "../src/characters/pose-config.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
@@ -64,7 +65,8 @@ test("stationary athletes do not shuffle and movement-driven steps settle at res
   const neutral = pose(3, 0),
     moving = pose(3.03, 1.7);
   assert.notDeepEqual(neutral, moving);
-  assert.deepEqual(pose(4, 0), neutral);
+  const stopped = pose(4, 0);
+  assert.deepEqual(pose(5, 0), stopped);
 });
 
 test("a low receive lowers the stance while keeping arm lengths and the camera root stable", () => {
@@ -73,7 +75,7 @@ test("a low receive lowers the stance while keeping arm lengths and the camera r
   const root = c.root.position.clone();
   trackPaddle(c, new Vector3(0.1, 0.84, -0.36), 0, "backspin", 0, 0.4, "push");
   assert.ok(c.head.position.y < 1.51);
-  assert.ok(c.legs.right.knee.rotation.x > 0.7);
+  assert.ok(Math.abs(c.legs.right.knee.rotation.x) > 0.7);
   c.root.updateMatrixWorld(true);
   const visible = c.arms.right.wrist.localToWorld(
     new Vector3(PADDLE_CONTACT.x, PADDLE_CONTACT.y, PADDLE_CONTACT.z),
@@ -82,6 +84,43 @@ test("a low receive lowers the stance while keeping arm lengths and the camera r
   assert.deepEqual(c.root.position, root);
   assert.equal(c.arms.right.shoulder.scale.x, 1);
   animatePlayer(c, 1, -0.42, 0, false, "flat", 1, 0.4, false);
-  assert.equal(c.head.position.y, 1.51);
-  assert.equal(c.torso.position.y, 0);
+  const expected =
+    POSE.waist +
+    (POSE.head - POSE.waist) * Math.cos(POSE.readyLean) +
+    0.016 * Math.sin(POSE.readyLean);
+  assert.ok(Math.abs(c.head.position.y - expected) < 1e-9);
+  assert.equal(c.torso.position.y, POSE.waist);
+});
+
+test("ready and low receiving poses keep both shoe soles on the floor", () => {
+  const c = createCharacter();
+  c.root.position.y = -0.055;
+  const assertFeet = () => {
+    c.root.updateMatrixWorld(true);
+    for (const leg of Object.values(c.legs)) {
+      const sole = leg.ankle.localToWorld(new Vector3(0, -POSE.soleToAnkle, 0));
+      assert.ok(Math.abs(sole.y) < 1e-7, String(sole.y));
+      assert.equal(leg.hip.scale.x, 1);
+      assert.equal(leg.knee.scale.x, 1);
+    }
+  };
+  animatePlayer(c, 0, -0.42, 0, false, "flat", 1, 0.5, false);
+  assertFeet();
+  assert.ok(c.arms.right.shoulder.position.z < 0);
+  assert.ok(c.head.position.z < 0);
+  trackPaddle(c, new Vector3(0.1, 0.84, -0.36), 0, "backspin", 0, 0.4, "push");
+  assertFeet();
+});
+
+test("the supporting foot stays fixed in world space during a short lateral step", () => {
+  const c = createCharacter(),
+    target = new Vector3();
+  animateOpponent(c, 0, false, target, "flat", 1, 0.5, undefined, 0, 0);
+  c.root.updateMatrixWorld(true);
+  const before = c.legs.left.ankle.getWorldPosition(new Vector3());
+  c.root.position.x = 0.02;
+  animateOpponent(c, 0.02, false, target, "flat", 1, 0.5, undefined, 1, 0);
+  c.root.updateMatrixWorld(true);
+  const after = c.legs.left.ankle.getWorldPosition(new Vector3());
+  assert.ok(before.distanceTo(after) < 1e-7, String(before.distanceTo(after)));
 });

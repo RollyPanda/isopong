@@ -247,13 +247,13 @@ export class CourtView {
     const skin = near ? "#be865f" : "#d9a17b",
       ink = "#102539";
     const head = this.joint(person.head),
-      hip = this.joint(person.torso, 0.84);
+      hip = this.joint(person.torso);
     this.oval(
       c,
       this.point(root.x, 0, root.z),
-      u * 0.32,
-      u * 0.075,
-      "#081a2c68",
+      u * 0.28,
+      u * 0.06,
+      "#081a2c35",
     );
     c.lineCap = "round";
     c.lineJoin = "round";
@@ -261,8 +261,8 @@ export class CourtView {
       const a = this.joint(leg.hip),
         b = this.joint(leg.knee),
         d = this.joint(leg.ankle);
-      this.line(c, a, b, "#142b40", u * 0.137);
-      this.line(c, b, d, skin, u * 0.079);
+      this.line(c, a, b, "#142b40", u * 0.11);
+      this.line(c, b, d, skin, u * 0.067);
       this.line(
         c,
         { x: d.x * 0.64 + b.x * 0.36, y: d.y * 0.64 + b.y * 0.36 },
@@ -270,13 +270,16 @@ export class CourtView {
         "#dae8e9",
         u * 0.082,
       );
-      this.oval(c, d, u * 0.09, u * 0.041, ink);
-      this.oval(
+      const toe = this.joint(leg.ankle, -0.018, -0.085);
+      const sole = this.joint(leg.ankle, -0.054, -0.04);
+      this.oval(c, sole, u * 0.1, u * 0.024, "#020b16a0");
+      this.line(c, d, toe, ink, u * 0.083);
+      this.line(
         c,
-        { x: d.x, y: d.y - 0.019 * u },
-        u * 0.095,
-        u * 0.036,
+        { x: d.x, y: d.y - u * 0.008 },
+        { x: toe.x, y: toe.y - u * 0.008 },
         "#e8eee8",
+        u * 0.066,
       );
     }
     const shoulders = [
@@ -292,8 +295,8 @@ export class CourtView {
       r.x,
       r.y - 0.035 * u,
     );
-    c.lineTo(hip.x + 0.195 * u, hip.y);
-    c.quadraticCurveTo(hip.x, hip.y + 0.055 * u, hip.x - 0.195 * u, hip.y);
+    c.lineTo(hip.x + 0.14 * u, hip.y);
+    c.quadraticCurveTo(hip.x, hip.y + 0.055 * u, hip.x - 0.14 * u, hip.y);
     c.closePath();
     const fabric = c.createLinearGradient(l.x, l.y, r.x, hip.y);
     fabric.addColorStop(0, jersey);
@@ -332,22 +335,22 @@ export class CourtView {
       near ? "#b72f47" : "#202b3b",
       near ? 0.26 : -0.26,
     );
-    this.oval(c, head, u * 0.113, u * 0.133, skin);
+    this.oval(c, head, u * 0.088, u * 0.118, skin);
     c.beginPath();
     c.ellipse(
       head.x,
       head.y - 0.043 * u,
-      u * 0.118,
-      u * 0.102,
+      u * 0.092,
+      u * 0.09,
       0,
       Math.PI,
       Math.PI * 2,
     );
-    c.lineTo(head.x + 0.106 * u, head.y + (near ? 0.056 : 0) * u);
+    c.lineTo(head.x + 0.086 * u, head.y + (near ? 0.056 : 0) * u);
     c.quadraticCurveTo(
       head.x,
       head.y + (near ? 0.11 : -0.07) * u,
-      head.x - 0.11 * u,
+      head.x - 0.086 * u,
       head.y + 0.006 * u,
     );
     c.fillStyle = near ? "#263143" : "#40302c";

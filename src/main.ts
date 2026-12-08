@@ -621,7 +621,7 @@ try {
       playerSpin,
       playerPhase,
       playerPower,
-      match.phase === "ready" || match.phase === "toss",
+      match.server === 0 && (match.phase === "ready" || match.phase === "toss"),
       playerType,
       {
         x: controller.motor.velocity.x,

@@ -24,3 +24,6 @@ export const PADDLE_CONTACT = {
   y: 0.205,
   z: -(0.007 + BALL_RADIUS),
 } as const;
+
+/** A modest forward head position, independent of body reach and stance. */
+export const VIEW = { defaultFov: 60, eyeForward: 0.12 } as const;

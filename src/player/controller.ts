@@ -5,7 +5,7 @@ import { keyboardAim } from "./aim.ts";
 import { FootworkMotor } from "./footwork.ts";
 import { FOOTWORK_CONFIG as C } from "../game/balance.ts";
 import type { V3 } from "../game/ball-physics.ts";
-import { PLAYER } from "../core/config.ts";
+import { PLAYER, VIEW } from "../core/config.ts";
 import type { Input } from "./input";
 import type { GameState } from "../core/state";
 export class PlayerController {
@@ -70,6 +70,7 @@ export class PlayerController {
   sync() {
     this.camera.position.copy(this.position);
     this.camera.position.y = PLAYER.eyeHeight;
+    this.camera.position.z -= VIEW.eyeForward;
     if (this.state.mode !== "active")
       this.camera.rotation.set(this.pitch, this.yaw, 0);
   }
